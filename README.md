@@ -36,7 +36,7 @@ fn void? simulate() {
 
 ## Requirements and status
 
-C3 **0.8.5_1**. Targets `linux-x64` (GCC, glibc 2.35 or newer) and `windows-x64` (MSVC, static
+C3 **0.8.6**. Targets `linux-x64` (GCC, glibc 2.35 or newer) and `windows-x64` (MSVC, static
 CRT). Each release archive carries a prebuilt box3d for its target, so consumers need neither CMake
 nor a C compiler. box3d is pinned in `manifest.json` and built with the patches in
 `patches/series`; see [NOTICE](NOTICE).

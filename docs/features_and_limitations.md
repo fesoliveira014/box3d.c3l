@@ -82,7 +82,7 @@ nothing.
 | `linux-x64` | `linked-libs/linux-x64/libbox3d.a` | GCC | glibc; links `m` and `pthread` |
 | `windows-x64` | `linked-libs/windows-x64/box3d.lib` | MSVC | static (`"wincrt": "static"`) |
 
-- C3 0.8.5_1.
+- C3 0.8.6.
 - A release publishes one `.c3l` per target, `b3-v<version>-<platform>.c3l`, each carrying that
   target's archive. A clone builds only the host's, with `scripts/build-box3d.sh`; there is no
   cross-compilation.

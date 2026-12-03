@@ -88,7 +88,7 @@ native archives, and runs `build-box3d.sh --check` first.
 
 1. `windows`: build `box3d.lib`, check that it uses the static CRT and the layout pins, upload
    the archive.
-2. `release` (Ubuntu 22.04): install c3c 0.8.5_1 (the static tarball), build `libbox3d.a` with
+2. `release` (Ubuntu 22.04): install c3c 0.8.6 (the static tarball), build `libbox3d.a` with
    `--check`, fail if the archive references a glibc symbol newer than 2.35, fetch the Windows
    archive, compile the package, run `smoke`, `unit`, `unit-checked`, the comment gate, the
    assertion survey, and the docs gate, package, build `scripts/consumer-smoke/` against the

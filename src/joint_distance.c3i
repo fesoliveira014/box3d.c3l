@@ -65,12 +65,7 @@ extern fn JointId create_distance_joint_raw(
 extern fn void DistanceJointId.set_length(self, float length) @cname("b3DistanceJoint_SetLength");
 
 <*
- The rest length this joint holds its two anchors at, not the distance the anchors are at now,
- which current_length() reads — even a rigid joint sits a little off its rest length, and both are
- plain floats, so either compiles where the other is meant. The two paths that store it disagree
- at both ends: construction raises a definition's length to the linear slop and gives it no
- ceiling, so a 0 arrives as 0.005 length units and a 1.0e7 untouched, while set_length clamps
- between that floor and 1.0e5.
+ Rest length in metres. Construction requires a positive length and floors it at linear slop.
 *>
 extern fn float DistanceJointId.length(self) @cname("b3DistanceJoint_GetLength");
 
@@ -151,13 +146,8 @@ extern fn void DistanceJointId.enable_spring(self, bool enable_spring) @cname("b
 extern fn bool DistanceJointId.is_spring_enabled(self) @cname("b3DistanceJoint_IsSpringEnabled");
 
 <*
- Sets the spring's stiffness in hertz. 0 on a joint built from a default definition, and box3d
- solves the spring only while this is above 0, so an enabled spring left at the default pulls on
- nothing — the joint still takes the sprung branch and its limit and motor still act, but the
- spring itself contributes no impulse.
-
- Unlike the revolute joint's setter of the same name, this one asserts nothing at all, so a
- negative or non-finite stiffness is not even checked in a build that keeps box3d's assertions.
+ Spring frequency in hertz.
+ Supply a finite value.
 *>
 extern fn void DistanceJointId.set_spring_hertz(self, float hertz) @cname("b3DistanceJoint_SetSpringHertz");
 
@@ -179,13 +169,7 @@ extern fn void DistanceJointId.set_spring_damping_ratio(self, float damping_rati
 extern fn float DistanceJointId.spring_damping_ratio(self) @cname("b3DistanceJoint_GetSpringDampingRatio");
 
 <*
- Sets the two forces the spring's pull is held between, in newtons; -float::max and float::max on
- a joint built from a default definition. The range acts under the compound condition
- DistanceJointDef describes and only while spring_hertz() is above 0.
-
- This setter neither clamps its pair nor orders it: box3d's assertion that the lower does not
- exceed the upper is compiled out here, so an inverted pair is stored, reported back verbatim, and
- clamped against as stored. set_length_range, one accessor away, does both — neither carries over.
+ Finite lower and upper spring forces in newtons. A reversed pair is ignored.
 *>
 extern fn void DistanceJointId.set_spring_force_range(self, float lower_force, float upper_force) @cname("b3DistanceJoint_SetSpringForceRange");
 
@@ -219,11 +203,8 @@ extern fn void DistanceJointId.enable_motor(self, bool enable_motor) @cname("b3D
 extern fn bool DistanceJointId.is_motor_enabled(self) @cname("b3DistanceJoint_IsMotorEnabled");
 
 <*
- Sets the speed the motor drives the two anchors apart at, in metres per second along the segment
- between them: positive lengthens the joint, negative shortens it. It is a target the motor
- pursues only as far as max_motor_force() lets it, and only under the compound condition
- DistanceJointDef describes. Unlike the revolute joint's setter of the same name it asserts
- nothing at all, and it leaves the motor's accumulated impulse as it stands.
+ Signed target speed. Negative values reverse the drive.
+ Supply a finite value.
 *>
 extern fn void DistanceJointId.set_motor_speed(self, float motor_speed) @cname("b3DistanceJoint_SetMotorSpeed");
 
@@ -234,12 +215,8 @@ extern fn void DistanceJointId.set_motor_speed(self, float motor_speed) @cname("
 extern fn float DistanceJointId.motor_speed(self) @cname("b3DistanceJoint_GetMotorSpeed");
 
 <*
- Sets the largest force the motor may apply, in newtons; 0 on a joint built from a default
- definition, which leaves an enabled motor unable to move anything. box3d holds the motor's
- impulse between this force scaled by the sub-step, so a motor asked for more speed than it buys
- settles at exactly this reading. Unlike the revolute joint's setter of the same shape it asserts
- nothing, and it leaves the accumulated impulse alone, so motor_force() reports the last step's
- force until another is taken under the new ceiling.
+ Motor force ceiling in newtons. Zero disables the drive.
+ Supply a finite value.
 *>
 extern fn void DistanceJointId.set_max_motor_force(self, float force) @cname("b3DistanceJoint_SetMaxMotorForce");
 
@@ -249,11 +226,6 @@ extern fn void DistanceJointId.set_max_motor_force(self, float force) @cname("b3
 extern fn float DistanceJointId.max_motor_force(self) @cname("b3DistanceJoint_GetMaxMotorForce");
 
 <*
- The force the motor applied over the last step, in newtons, bounded by max_motor_force(). Zero on
- a joint the solver has only ever taken the rigid branch for, though that branch leaves the
- impulse untouched, so a joint driven while sprung goes on reporting its last force once made
- rigid. This is the motor's own share where the shared constraint_force() is the whole joint's,
- which carries it exactly once — not twice the way revolute's constraint_torque() does — and
- agrees only while the spring and the limit contribute nothing.
+ The motor contribution in newtons. The shared reaction also includes spring and limit forces.
 *>
 extern fn float DistanceJointId.motor_force(self) @cname("b3DistanceJoint_GetMotorForce");

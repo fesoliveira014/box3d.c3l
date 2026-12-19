@@ -325,3 +325,103 @@ fn bool collect_overlap(ShapeId shape_id, void* context) @private {
 
     return collector.count < collector.buffer.len;
 }
+
+<*
+ Queries static bodies only. May run alongside a step if the static scene stays unchanged.
+ @return? INVALID_DEFINITION : `missing callback`
+*>
+fn TreeStats? world_overlap_aabb_static(
+  WorldId world,
+  Aabb aabb,
+  QueryFilter filter,
+  OverlapResultFn fcn,
+  void* context,
+) {
+    if (fcn == null) return INVALID_DEFINITION~;
+    return world_overlap_aabb_static_raw(
+        world: world,
+        aabb: aabb,
+        filter: filter,
+        fcn: fcn,
+        context: context,
+    );
+}
+
+<*
+ Queries static bodies only. May run alongside a step if the static scene stays unchanged.
+ @param [&in] proxy
+ @return? check_shape_proxy!
+ @return? INVALID_DEFINITION : `missing callback or proxy`
+*>
+fn TreeStats? world_overlap_shape_static(
+  WorldId world,
+  Pos origin,
+  ShapeProxy* proxy,
+  QueryFilter filter,
+  OverlapResultFn fcn,
+  void* context,
+) {
+    if (fcn == null) return INVALID_DEFINITION~;
+    if (proxy == null) return INVALID_DEFINITION~;
+    check_shape_proxy(*proxy)!;
+    return world_overlap_shape_static_raw(
+        world: world,
+        origin: origin,
+        proxy: proxy,
+        filter: filter,
+        fcn: fcn,
+        context: context,
+    );
+}
+
+<*
+ Queries static bodies only. May run alongside a step if the static scene stays unchanged.
+ @return? INVALID_DEFINITION : `missing callback`
+*>
+fn TreeStats? world_cast_ray_static(
+  WorldId world,
+  Pos origin,
+  Vec3 translation,
+  QueryFilter filter,
+  CastResultFn fcn,
+  void* context,
+) {
+    if (fcn == null) return INVALID_DEFINITION~;
+    return world_cast_ray_static_raw(
+        world: world,
+        origin: origin,
+        translation: translation,
+        filter: filter,
+        fcn: fcn,
+        context: context,
+    );
+}
+
+<*
+ Queries static bodies only. May run alongside a step if the static scene stays unchanged.
+ @param [&in] proxy
+ @return? check_shape_proxy!
+ @return? INVALID_DEFINITION : `missing callback or proxy`
+*>
+fn TreeStats? world_cast_shape_static(
+  WorldId world,
+  Pos origin,
+  ShapeProxy* proxy,
+  Vec3 translation,
+  QueryFilter filter,
+  CastResultFn fcn,
+  void* context,
+) {
+    if (fcn == null) return INVALID_DEFINITION~;
+    if (proxy == null) return INVALID_DEFINITION~;
+    check_shape_proxy(*proxy)!;
+    return world_cast_shape_static_raw(
+        world: world,
+        origin: origin,
+        proxy: proxy,
+        translation: translation,
+        filter: filter,
+        fcn: fcn,
+        context: context,
+    );
+}

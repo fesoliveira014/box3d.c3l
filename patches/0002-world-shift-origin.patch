@@ -27,10 +27,10 @@ level, 1 here), which an upstream build leaves zero, so a reader can tell a
 locally extended recording from an upstream one.
 
 diff --git a/include/box3d/box3d.h b/include/box3d/box3d.h
-index d9f5fdf..2549116 100644
+index ee57b5b..0dd6be5 100644
 --- a/include/box3d/box3d.h
 +++ b/include/box3d/box3d.h
-@@ -193,6 +193,15 @@ B3_API void b3World_SetCustomFilterCallback( b3WorldId worldId, b3CustomFilterFc
+@@ -215,6 +215,15 @@ B3_API void b3World_SetCustomFilterCallback( b3WorldId worldId, b3CustomFilterFc
  /// Register the pre-solve callback. This is optional.
  B3_API void b3World_SetPreSolveCallback( b3WorldId worldId, b3PreSolveFcn* fcn, void* context );
  
@@ -47,10 +47,10 @@ index d9f5fdf..2549116 100644
  /// is left as a decision for the application. Usually in m/s^2.
  /// @see b3WorldDef
 diff --git a/src/dynamic_tree.c b/src/dynamic_tree.c
-index 5206637..9c049f0 100644
+index b1f7ca4..2db19b6 100644
 --- a/src/dynamic_tree.c
 +++ b/src/dynamic_tree.c
-@@ -2357,6 +2357,45 @@ void b3DynamicTree_Refit( b3DynamicTree* tree )
+@@ -2414,6 +2414,45 @@ void b3DynamicTree_Refit( b3DynamicTree* tree )
  	}
  }
  
@@ -97,11 +97,11 @@ index 5206637..9c049f0 100644
  {
  	FILE* file = NULL;
 diff --git a/src/dynamic_tree.h b/src/dynamic_tree.h
-index cee702e..6a2d0ac 100644
+index 906c59b..f3a7d7b 100644
 --- a/src/dynamic_tree.h
 +++ b/src/dynamic_tree.h
-@@ -111,3 +111,7 @@ void b3DynamicTree_MarkProxyMoved( b3DynamicTree* tree, int proxyId, b3AABB aabb
- void b3DynamicTree_ClearMoved( b3DynamicTree* tree );
+@@ -117,3 +117,7 @@ b3TreeStats b3DynamicTree_BoxCastRelaxed( const b3DynamicTree* tree, const b3Box
+ 										  bool requireAllBits, b3TreeBoxCastCallbackFcn* callback, void* context );
  int b3DynamicTree_GatherMovedProxies( const b3DynamicTree* tree, int* proxyIds );
  void b3DynamicTree_Refit( b3DynamicTree* tree );
 +
@@ -109,7 +109,7 @@ index cee702e..6a2d0ac 100644
 +// without marking any node as moved. Used after the leaves are set in place by an origin shift.
 +void b3DynamicTree_RecomputeInternalBounds( b3DynamicTree* tree );
 diff --git a/src/physics_world.c b/src/physics_world.c
-index ce86343..0a77e19 100644
+index 9e696a3..9bc5620 100644
 --- a/src/physics_world.c
 +++ b/src/physics_world.c
 @@ -3,6 +3,7 @@
@@ -128,7 +128,7 @@ index ce86343..0a77e19 100644
  #include <stdio.h>
  #include <string.h>
  
-@@ -3594,6 +3596,143 @@ void b3World_RebuildStaticTree( b3WorldId worldId )
+@@ -4113,6 +4115,143 @@ void b3World_RebuildStaticTree( b3WorldId worldId )
  	b3DynamicTree_Rebuild( staticTree, true );
  }
  
@@ -186,10 +186,10 @@ index ce86343..0a77e19 100644
 +
 +	// Every solver set holds body sims: static, disabled, awake and one per sleeping island. The
 +	// body states hold velocities and deltas only, which do not depend on the origin.
-+	int setCount = world->solverSets.count;
++	int setCount = b3GetSolverSetCount( world );
 +	for ( int setIndex = 0; setIndex < setCount; ++setIndex )
 +	{
-+		b3SolverSet* set = world->solverSets.data + setIndex;
++		b3SolverSet* set = b3GetSolverSet( world, setIndex );
 +		if ( set->setIndex == B3_NULL_INDEX )
 +		{
 +			continue;
@@ -273,10 +273,10 @@ index ce86343..0a77e19 100644
  {
  	b3World* world = b3GetUnlockedWorldFromId( worldId );
 diff --git a/src/recording.c b/src/recording.c
-index e3cdced..7b03aff 100644
+index 5dae8b7..79e4440 100644
 --- a/src/recording.c
 +++ b/src/recording.c
-@@ -1033,6 +1033,7 @@ void b3StartRecordingIntoBuffer( b3World* world, b3Recording* recording )
+@@ -1062,6 +1062,7 @@ void b3StartRecordingIntoBuffer( b3World* world, b3Recording* recording )
  	hdr.bigEndian = 0;
  	hdr.validationEnabled = B3_ENABLE_VALIDATION ? 1u : 0u;
  	hdr.lengthScale = b3GetLengthUnitsPerMeter();
@@ -285,12 +285,12 @@ index e3cdced..7b03aff 100644
  	hdr.registryByteCount = 0;
  
 diff --git a/src/recording.h b/src/recording.h
-index 1afd800..6578027 100644
+index e42597f..62d0ddc 100644
 --- a/src/recording.h
 +++ b/src/recording.h
-@@ -54,6 +54,12 @@ typedef struct b3World b3World;
- // Minor version 7 made the contact body sim locators persistent
- #define B3_REC_VERSION_MINOR 10
+@@ -52,6 +52,12 @@ typedef struct b3World b3World;
+ // Minor tracks op-stream additions that keep the 48 byte header shape.
+ #define B3_REC_VERSION_MINOR 11 // maxSpringTorque
  
 +// Written to the header's reserved2 by a build that carries local ops (0x78-0x7F). The minor
 +// version stays upstream's, so it never claims a number upstream assigns to its own ops; a reader
@@ -301,7 +301,7 @@ index 1afd800..6578027 100644
  // File header, fixed 48 bytes. Contains the registry locator so the player
  // can load geometry before replaying any ops.
  typedef struct b3RecHeader
-@@ -66,7 +72,7 @@ typedef struct b3RecHeader
+@@ -64,7 +70,7 @@ typedef struct b3RecHeader
  	uint8_t validationEnabled; // 1 if built with BOX3D_VALIDATE, diagnostic only
  	uint8_t reserved;
  	float lengthScale; // b3GetLengthUnitsPerMeter()
@@ -311,7 +311,7 @@ index 1afd800..6578027 100644
  	uint64_t snapshotSize;		// bytes of snapshot blob after the header (0 in Phase 1)
  	uint64_t registryOffset;	// absolute offset to trailing registry block, backpatched at stop
 diff --git a/src/recording_ops.inl b/src/recording_ops.inl
-index df13ebe..e38a450 100644
+index e073769..9756f81 100644
 --- a/src/recording_ops.inl
 +++ b/src/recording_ops.inl
 @@ -14,6 +14,9 @@
@@ -335,10 +335,10 @@ index df13ebe..e38a450 100644
  B3_REC_OP( 0x10, CreateBody, RET_BODYID, ARG( WORLDID, world ) ARG( BODYDEF, def ) )
  B3_REC_OP( 0x11, DestroyBody, RET_NONE, ARG( BODYID, body ) )
 diff --git a/src/replay.c b/src/replay.c
-index 78b73df..154d4c0 100644
+index ea33352..ef24efd 100644
 --- a/src/replay.c
 +++ b/src/replay.c
-@@ -836,6 +836,11 @@ static void b3RecDispatch_WorldSetIsotropicInertiaTolerance( const b3RecArgs_Wor
+@@ -863,6 +863,11 @@ static void b3RecDispatch_WorldSetIsotropicInertiaTolerance( const b3RecArgs_Wor
  	b3World_SetIsotropicInertiaTolerance( rdr->replayWorldId, a->tolerance );
  }
  

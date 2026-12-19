@@ -19,11 +19,10 @@ b3HexColor
 b3Capacity staticShapeCount,dynamicShapeCount,staticBodyCount,dynamicBodyCount,contactCount
 b3WorldDef gravity,restitutionThreshold,restitutionIterations,enableRestitutionPropagation,hitEventThreshold,contactHertz,contactDampingRatio,contactSpeed,maximumLinearSpeed,isotropicInertiaTolerance,frictionCallback,restitutionCallback,enableSleep,enableContinuous,workerCount,enqueueTask,finishTask,userTaskContext,userData,createDebugShape,destroyDebugShape,userDebugShapeContext,capacity,internalValue
 b3Profile
-b3Counters
+b3Counters byteCount,bodyCount,shapeCount,contactCount,jointCount,islandCount,stackUsed,arenaCapacity,staticTreeHeight,treeHeight,satCallCount,satCacheHitCount,taskCount,enqueueCount,colorCounts,manifoldCounts,awakeContactCount,recycledContactCount,distanceIterations,pushBackIterations,rootIterations
 b3BodyType
-b3MotionLocks linearX,linearY,linearZ,angularX,angularY,angularZ
 b3MassData mass,center,inertia
-b3BodyDef type,position,rotation,linearVelocity,angularVelocity,linearDamping,angularDamping,gravityScale,sleepThreshold,safetyFactor,name,userData,motionLocks,enableSleep,isAwake,isBullet,isEnabled,allowFastRotation,enableContactRecycling,internalValue
+b3BodyDef type,position,rotation,linearVelocity,angularVelocity,linearDamping,angularDamping,gravityScale,sleepThreshold,safetyFactor,name,userData,fixedRotation,enableSleep,isAwake,isBullet,isEnabled,allowFastRotation,enableContactRecycling,internalValue
 b3Filter categoryBits,maskBits,groupIndex
 b3SurfaceMaterial friction,restitution,rollingResistance,tangentVelocity,userMaterialId,customColor,padding
 b3ContactMaterial friction,restitution,rollingResistance,tangentVelocity,userMaterialIdA,userMaterialIdB
@@ -41,7 +40,7 @@ b3SensorEndTouchEvent sensorShapeId,visitorShapeId
 b3SensorEvents beginEvents,endEvents,beginCount,endCount
 b3ContactBeginTouchEvent shapeIdA,shapeIdB,contactId
 b3ContactEndTouchEvent shapeIdA,shapeIdB,contactId
-b3ContactHitEvent shapeIdA,shapeIdB,contactId,point,normal,approachSpeed,userMaterialIdA,userMaterialIdB
+b3ContactHitEvent shapeIdA,shapeIdB,contactId,point,normal,approachSpeed,linearVelocityA,angularVelocityA,linearVelocityB,angularVelocityB,userMaterialIdA,userMaterialIdB
 b3ContactEvents beginEvents,endEvents,hitEvents,beginCount,endCount,hitCount
 b3BodyMoveEvent userData,transform,bodyId,fellAsleep
 b3BodyEvents moveEvents,moveCount
@@ -58,12 +57,12 @@ b3BodyCastResult shapeId,point,normal,fraction,triangleIndex,userMaterialId,iter
 b3BoxCastInput box,translation,maxFraction
 b3TreeStats nodeVisits,leafVisits
 b3ContactData contactId,shapeIdA,shapeIdB,manifolds,manifoldCount
-b3ManifoldPoint anchorA,anchorB,separation,normalImpulse,totalNormalImpulse,normalVelocity,baseSeparation,featureId,triangleIndex,persisted
+b3ManifoldPoint anchorA,anchorB,separation,normalImpulse,totalNormalImpulse,normalVelocity,baseSeparation,featureId,triangleIndex,persisted,triangleFeature,meshFlags
 b3Manifold points,normal,twistImpulse,frictionImpulse,rollingImpulse,pointCount
 b3JointType
 b3JointDef userData,bodyIdA,bodyIdB,localFrameA,localFrameB,forceThreshold,torqueThreshold,constraintHertz,constraintDampingRatio,drawScale,collideConnected,internalValue
 b3FilterJointDef base
-b3RevoluteJointDef base,targetAngle,enableSpring,hertz,dampingRatio,enableLimit,lowerAngle,upperAngle,enableMotor,maxMotorTorque,motorSpeed
+b3RevoluteJointDef base,targetAngle,enableSpring,hertz,dampingRatio,maxSpringTorque,enableLimit,lowerAngle,upperAngle,enableMotor,maxMotorTorque,motorSpeed
 b3DistanceJointDef base,length,enableSpring,lowerSpringForce,upperSpringForce,hertz,dampingRatio,enableLimit,minLength,maxLength,enableMotor,maxMotorForce,motorSpeed
 b3PrismaticJointDef base,enableSpring,hertz,dampingRatio,targetTranslation,enableLimit,lowerTranslation,upperTranslation,enableMotor,maxMotorForce,motorSpeed
 b3WeldJointDef base,linearHertz,angularHertz,linearDampingRatio,angularDampingRatio
@@ -93,9 +92,9 @@ b3ChildShape @capsule,transform,materialIndices,materialCount,type
 b3SimplexCache metric,count,indexA,indexB
 b3SATCache separation,type,indexA,indexB,hit
 b3FeaturePair owner1,index1,owner2,index2
-b3LocalManifoldPoint point,separation,pair,triangleIndex
+b3LocalManifoldPoint point,separation,pair,triangleIndex,triangleFeature,meshFlags
 b3Point2D p,separation,originalIndex
-b3LocalManifold normal,triangleNormal,points,pointCount,triangleIndex,i1,i2,i3,squaredDistance,feature,triangleFlags
+b3LocalManifold normal,triangleNormal,points,pointCount,triangleIndex,feature
 b3DistanceInput proxyA,proxyB,transform,useRadii
 b3DistanceOutput pointA,pointB,normal,distance,iterations,simplexCount
 b3ShapeCastPairInput proxyA,proxyB,transform,translationB,maxFraction,canEncroach
@@ -115,3 +114,11 @@ b3RecQueryInfo=QueryInfo type,filter,aabb,origin,translation,hitCount,key,id,nam
 b3RecQueryHit=QueryHit shape,point,normal,fraction
 b3DebugShape shapeId,type,@capsule
 b3DebugDraw DrawShapeFcn,DrawSegmentFcn,DrawTransformFcn,DrawPointFcn,DrawSphereFcn,DrawCapsuleFcn,DrawBoundsFcn,DrawBoxFcn,DrawStringFcn,drawingBounds,forceScale,jointScale,drawShapes,drawJoints,drawJointExtras,drawBounds,drawMass,drawSleep,drawBodyNames,drawContacts,drawAnchorA,drawGraphColors,drawContactFeatures,drawContactNormals,drawContactForces,drawIslands,context
+b3TaskType
+b3Task fcn,context,type,deferred
+b3TaskBatch tasks,count,joinTasks,joinCount
+b3MotionLockJointDef base,lockLinearX,lockLinearY,lockLinearZ,lockAngularXY
+b3TireJointDef base,normal,radius,halfWidth,maxSuspensionLength,restLength,suspensionHertz,suspensionDampingRatio,bumpDampingRatio,maxSuspensionForce,bumpStopHertz,bumpStopDampingRatio,lateralFriction,rollingFriction,rollingResistance,brakeForce,tireForceHeight,suspensionImpulse,stopImpulse,lateralImpulse,rollingImpulse
+b3MeshData=MeshHeader version,hash,byteCount,bounds,surfaceArea,treeHeight,degenerateCount,nodeOffset,nodeCount,vertexOffset,vertexCount,triangleOffset,triangleCount,materialOffset,materialCount,flagsOffset,edgeAngleOffset,vertexFlagOffset,vertexRingOffset
+b3TriangleFeature
+b3Hull2DFlags

@@ -19,11 +19,10 @@ b3HexColor 4 4
 b3Capacity 20 4 staticShapeCount=0 dynamicShapeCount=4 staticBodyCount=8 dynamicBodyCount=12 contactCount=16
 b3WorldDef 152 8 gravity=0 restitutionThreshold=12 restitutionIterations=16 enableRestitutionPropagation=20 hitEventThreshold=24 contactHertz=28 contactDampingRatio=32 contactSpeed=36 maximumLinearSpeed=40 isotropicInertiaTolerance=44 frictionCallback=48 restitutionCallback=56 enableSleep=64 enableContinuous=65 workerCount=68 enqueueTask=72 finishTask=80 userTaskContext=88 userData=96 createDebugShape=104 destroyDebugShape=112 userDebugShapeContext=120 capacity=128 internalValue=148
 b3Profile 92 4
-b3Counters 208 8
+b3Counters 208 8 byteCount=0 bodyCount=8 shapeCount=12 contactCount=16 jointCount=20 islandCount=24 stackUsed=28 arenaCapacity=32 staticTreeHeight=36 treeHeight=40 satCallCount=44 satCacheHitCount=48 taskCount=52 enqueueCount=56 colorCounts=60 manifoldCounts=156 awakeContactCount=188 recycledContactCount=192 distanceIterations=196 pushBackIterations=200 rootIterations=204
 b3BodyType 4 4
-b3MotionLocks 6 1 linearX=0 linearY=1 linearZ=2 angularX=3 angularY=4 angularZ=5
 b3MassData 52 4 mass=0 center=4 inertia=16
-b3BodyDef 112 8 type=0 position=4 rotation=16 linearVelocity=32 angularVelocity=44 linearDamping=56 angularDamping=60 gravityScale=64 sleepThreshold=68 safetyFactor=72 name=80 userData=88 motionLocks=96 enableSleep=102 isAwake=103 isBullet=104 isEnabled=105 allowFastRotation=106 enableContactRecycling=107 internalValue=108
+b3BodyDef 112 8 type=0 position=4 rotation=16 linearVelocity=32 angularVelocity=44 linearDamping=56 angularDamping=60 gravityScale=64 sleepThreshold=68 safetyFactor=72 name=80 userData=88 fixedRotation=96 enableSleep=97 isAwake=98 isBullet=99 isEnabled=100 allowFastRotation=101 enableContactRecycling=102 internalValue=104
 b3Filter 24 8 categoryBits=0 maskBits=8 groupIndex=16
 b3SurfaceMaterial 40 8 friction=0 restitution=4 rollingResistance=8 tangentVelocity=12 userMaterialId=24 customColor=32 padding=36
 b3ContactMaterial 40 8 friction=0 restitution=4 rollingResistance=8 tangentVelocity=12 userMaterialIdA=24 userMaterialIdB=32
@@ -41,7 +40,7 @@ b3SensorEndTouchEvent 16 4 sensorShapeId=0 visitorShapeId=8
 b3SensorEvents 24 8 beginEvents=0 endEvents=8 beginCount=16 endCount=20
 b3ContactBeginTouchEvent 28 4 shapeIdA=0 shapeIdB=8 contactId=16
 b3ContactEndTouchEvent 28 4 shapeIdA=0 shapeIdB=8 contactId=16
-b3ContactHitEvent 72 8 shapeIdA=0 shapeIdB=8 contactId=16 point=28 normal=40 approachSpeed=52 userMaterialIdA=56 userMaterialIdB=64
+b3ContactHitEvent 120 8 shapeIdA=0 shapeIdB=8 contactId=16 point=28 normal=40 approachSpeed=52 linearVelocityA=56 angularVelocityA=68 linearVelocityB=80 angularVelocityB=92 userMaterialIdA=104 userMaterialIdB=112
 b3ContactEvents 40 8 beginEvents=0 endEvents=8 hitEvents=16 beginCount=24 endCount=28 hitCount=32
 b3BodyMoveEvent 48 8 userData=0 transform=8 bodyId=36 fellAsleep=44
 b3BodyEvents 16 8 moveEvents=0 moveCount=8
@@ -58,12 +57,12 @@ b3BodyCastResult 56 8 shapeId=0 point=8 normal=20 fraction=32 triangleIndex=36 u
 b3BoxCastInput 40 4 box=0 translation=24 maxFraction=36
 b3TreeStats 8 4 nodeVisits=0 leafVisits=4
 b3ContactData 48 8 contactId=0 shapeIdA=12 shapeIdB=20 manifolds=32 manifoldCount=40
-b3ManifoldPoint 56 4 anchorA=0 anchorB=12 separation=24 normalImpulse=28 totalNormalImpulse=32 normalVelocity=36 baseSeparation=40 featureId=44 triangleIndex=48 persisted=52
+b3ManifoldPoint 56 4 anchorA=0 anchorB=12 separation=24 normalImpulse=28 totalNormalImpulse=32 normalVelocity=36 baseSeparation=40 featureId=44 triangleIndex=48 persisted=52 triangleFeature=53 meshFlags=54
 b3Manifold 268 4 points=0 normal=224 twistImpulse=236 frictionImpulse=240 rollingImpulse=252 pointCount=264
 b3JointType 4 4
 b3JointDef 112 8 userData=0 bodyIdA=8 bodyIdB=16 localFrameA=24 localFrameB=52 forceThreshold=80 torqueThreshold=84 constraintHertz=88 constraintDampingRatio=92 drawScale=96 collideConnected=100 internalValue=104
 b3FilterJointDef 112 8 base=0
-b3RevoluteJointDef 152 8 base=0 targetAngle=112 enableSpring=116 hertz=120 dampingRatio=124 enableLimit=128 lowerAngle=132 upperAngle=136 enableMotor=140 maxMotorTorque=144 motorSpeed=148
+b3RevoluteJointDef 160 8 base=0 targetAngle=112 enableSpring=116 hertz=120 dampingRatio=124 maxSpringTorque=128 enableLimit=132 lowerAngle=136 upperAngle=140 enableMotor=144 maxMotorTorque=148 motorSpeed=152
 b3DistanceJointDef 160 8 base=0 length=112 enableSpring=116 lowerSpringForce=120 upperSpringForce=124 hertz=128 dampingRatio=132 enableLimit=136 minLength=140 maxLength=144 enableMotor=148 maxMotorForce=152 motorSpeed=156
 b3PrismaticJointDef 152 8 base=0 enableSpring=112 hertz=116 dampingRatio=120 targetTranslation=124 enableLimit=128 lowerTranslation=132 upperTranslation=136 enableMotor=140 maxMotorForce=144 motorSpeed=148
 b3WeldJointDef 128 8 base=0 linearHertz=112 angularHertz=116 linearDampingRatio=120 angularDampingRatio=124
@@ -93,9 +92,9 @@ b3ChildShape 80 8 @capsule=0 transform=32 materialIndices=64 materialCount=72 ty
 b3SimplexCache 16 4 metric=0 count=4 indexA=6 indexB=10
 b3SATCache 8 4 separation=0 type=4 indexA=5 indexB=6 hit=7
 b3FeaturePair 4 1 owner1=0 index1=1 owner2=2 index2=3
-b3LocalManifoldPoint 24 4 point=0 separation=12 pair=16 triangleIndex=20
+b3LocalManifoldPoint 28 4 point=0 separation=12 pair=16 triangleIndex=20 triangleFeature=24 meshFlags=25
 b3Point2D 16 4 p=0 separation=8 originalIndex=12
-b3LocalManifold 64 8 normal=0 triangleNormal=12 points=24 pointCount=32 triangleIndex=36 i1=40 i2=44 i3=48 squaredDistance=52 feature=56 triangleFlags=60
+b3LocalManifold 48 8 normal=0 triangleNormal=12 points=24 pointCount=32 triangleIndex=36 feature=40
 b3DistanceInput 64 8 proxyA=0 proxyB=16 transform=32 useRadii=60
 b3DistanceOutput 48 4 pointA=0 pointB=12 normal=24 distance=36 iterations=40 simplexCount=44
 b3ShapeCastPairInput 80 8 proxyA=0 proxyB=16 transform=32 translationB=60 maxFraction=72 canEncroach=76
@@ -115,3 +114,11 @@ b3RecQueryInfo 120 8 type=0 filter=8 aabb=40 origin=64 translation=76 hitCount=8
 b3RecQueryHit 36 4 shape=0 point=8 normal=20 fraction=32
 b3DebugShape 24 8 shapeId=0 type=8 @capsule=16
 b3DebugDraw 128 8 DrawShapeFcn=0 DrawSegmentFcn=8 DrawTransformFcn=16 DrawPointFcn=24 DrawSphereFcn=32 DrawCapsuleFcn=40 DrawBoundsFcn=48 DrawBoxFcn=56 DrawStringFcn=64 drawingBounds=72 forceScale=96 jointScale=100 drawShapes=104 drawJoints=105 drawJointExtras=106 drawBounds=107 drawMass=108 drawSleep=109 drawBodyNames=110 drawContacts=111 drawAnchorA=112 drawGraphColors=113 drawContactFeatures=114 drawContactNormals=115 drawContactForces=116 drawIslands=117 context=120
+b3TaskType 4 4
+b3Task 24 8 fcn=0 context=8 type=16 deferred=20
+b3TaskBatch 32 8 tasks=0 count=8 joinTasks=16 joinCount=24
+b3MotionLockJointDef 120 8 base=0 lockLinearX=112 lockLinearY=113 lockLinearZ=114 lockAngularXY=115
+b3TireJointDef 200 8 base=0 normal=112 radius=124 halfWidth=128 maxSuspensionLength=132 restLength=136 suspensionHertz=140 suspensionDampingRatio=144 bumpDampingRatio=148 maxSuspensionForce=152 bumpStopHertz=156 bumpStopDampingRatio=160 lateralFriction=164 rollingFriction=168 rollingResistance=172 brakeForce=176 tireForceHeight=180 suspensionImpulse=184 stopImpulse=188 lateralImpulse=192 rollingImpulse=196
+b3MeshData 104 8 version=0 hash=8 byteCount=16 bounds=20 surfaceArea=44 treeHeight=48 degenerateCount=52 nodeOffset=56 nodeCount=60 vertexOffset=64 vertexCount=68 triangleOffset=72 triangleCount=76 materialOffset=80 materialCount=84 flagsOffset=88 edgeAngleOffset=92 vertexFlagOffset=96 vertexRingOffset=100
+b3TriangleFeature 4 4
+b3Hull2DFlags 4 4

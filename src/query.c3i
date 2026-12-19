@@ -108,6 +108,8 @@ struct ManifoldPoint {
     uint feature_id;
     int triangle_index;
     bool persisted;
+    char triangle_feature;
+    MeshContactFlags mesh_flags;
 }
 
 <*
@@ -375,3 +377,39 @@ extern fn int shape_sensor_data_raw(
   ShapeId* visitor_ids,
   int capacity,
 ) @cname("b3Shape_GetSensorData") @private;
+
+extern fn TreeStats world_overlap_aabb_static_raw(
+  WorldId world,
+  Aabb aabb,
+  QueryFilter filter,
+  OverlapResultFn fcn,
+  void* context,
+) @cname("b3World_OverlapAABB_Static") @private;
+
+extern fn TreeStats world_overlap_shape_static_raw(
+  WorldId world,
+  Pos origin,
+  ShapeProxy* proxy,
+  QueryFilter filter,
+  OverlapResultFn fcn,
+  void* context,
+) @cname("b3World_OverlapShape_Static") @private;
+
+extern fn TreeStats world_cast_ray_static_raw(
+  WorldId world,
+  Pos origin,
+  Vec3 translation,
+  QueryFilter filter,
+  CastResultFn fcn,
+  void* context,
+) @cname("b3World_CastRay_Static") @private;
+
+extern fn TreeStats world_cast_shape_static_raw(
+  WorldId world,
+  Pos origin,
+  ShapeProxy* proxy,
+  Vec3 translation,
+  QueryFilter filter,
+  CastResultFn fcn,
+  void* context,
+) @cname("b3World_CastShape_Static") @private;

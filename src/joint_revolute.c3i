@@ -9,10 +9,8 @@ typedef RevoluteJointId = inline JointId;
 
 <*
  A revolute joint definition: a hinge about the frames' z axis, with an optional spring, limit and
- motor. Must come from default_revolute_joint_def(), which zeroes every field it adds to the base
- — hertz, damping_ratio and max_motor_torque included, not the base's float::max — so a default
- revolute joint is a bare hinge. Three angles are then corrected on the way in, so limits need not
- read back as set: target_angle is clamped into [-pi, pi], and lower_angle and upper_angle are
+ motor. default_revolute_joint_def() sets max_spring_torque to float::max.
+ The constructor clamps target_angle to [-pi, pi]. The lower and upper angles are
  swapped into order and clamped into [-0.99 pi, 0.99 pi].
 *>
 struct RevoluteJointDef {
@@ -21,6 +19,7 @@ struct RevoluteJointDef {
     bool enable_spring;
     float hertz;
     float damping_ratio;
+    float max_spring_torque;
     bool enable_limit;
     float lower_angle;
     float upper_angle;
@@ -55,11 +54,8 @@ extern fn void RevoluteJointId.enable_motor(self, bool enable_motor) @cname("b3R
 extern fn bool RevoluteJointId.is_motor_enabled(self) @cname("b3RevoluteJoint_IsMotorEnabled");
 
 <*
- Sets the speed the motor drives the hinge at, in radians per second about the z axis of the two
- local frames. It is a target the motor pursues only as far as max_motor_torque() lets it, not a
- speed the hinge is made to hold. box3d asserts the value is finite and nothing further — a
- negative speed drives the hinge the other way; this package links a release build where that
- assertion is compiled out, and the wrappers do not restore it.
+ Signed target speed. Negative values reverse the drive.
+ Supply a finite value.
 *>
 extern fn void RevoluteJointId.set_motor_speed(self, float motor_speed) @cname("b3RevoluteJoint_SetMotorSpeed");
 
@@ -70,19 +66,13 @@ extern fn void RevoluteJointId.set_motor_speed(self, float motor_speed) @cname("
 extern fn float RevoluteJointId.motor_speed(self) @cname("b3RevoluteJoint_GetMotorSpeed");
 
 <*
- The torque the motor applied over the last step, in newton-metres, bounded by max_motor_torque(),
- and the honest reading of the two available. The shared constraint_torque() double-counts the
- hinge axis — box3d adds the joint's axial impulse along the frame z axis and then adds the same
- quantity along that axis a second time — so on a joint with no spring and no limit it reports
- exactly twice this value about the hinge.
+ The motor contribution about the hinge axis, in newton-metres.
 *>
 extern fn float RevoluteJointId.motor_torque(self) @cname("b3RevoluteJoint_GetMotorTorque");
 
 <*
- Sets the largest torque the motor may apply, in newton-metres. 0 on a joint built from a default
- definition, which leaves an enabled motor unable to turn anything. box3d asserts the value is
- finite and non-negative; this package links a release build where that assertion is compiled
- out, and the wrappers do not restore it.
+ Motor torque ceiling in newton-metres. Zero disables the drive.
+ Supply a finite nonnegative value.
 *>
 extern fn void RevoluteJointId.set_max_motor_torque(self, float torque) @cname("b3RevoluteJoint_SetMaxMotorTorque");
 
@@ -133,11 +123,7 @@ extern fn float RevoluteJointId.lower_limit(self) @cname("b3RevoluteJoint_GetLow
 extern fn float RevoluteJointId.upper_limit(self) @cname("b3RevoluteJoint_GetUpperLimit");
 
 <*
- Sets the two angles in radians the limit holds the hinge between. box3d takes the smaller of the
- pair as the lower and the larger as the upper, so a reversed pair is quietly corrected rather
- than refused, and then clamps both into [-0.99 pi, 0.99 pi]. The limit acts only while
- enable_limit() is on. box3d asserts both values are finite — order and range it corrects rather
- than asserts — and that assertion is compiled out of this release build and not restored.
+ Finite angles in radians. Box3D orders and clamps them to ±0.99 pi.
 *>
 extern fn void RevoluteJointId.set_limits(self, float lower_radians, float upper_radians) @cname("b3RevoluteJoint_SetLimits");
 
@@ -154,10 +140,8 @@ extern fn void RevoluteJointId.enable_spring(self, bool enable_spring) @cname("b
 extern fn bool RevoluteJointId.is_spring_enabled(self) @cname("b3RevoluteJoint_IsSpringEnabled");
 
 <*
- Sets the spring's stiffness in hertz. 0 on a joint built from a default definition, which leaves
- an enabled spring pulling on nothing. box3d asserts the value is finite and non-negative; this
- package links a release build where that assertion is compiled out, and the wrappers do not
- restore it.
+ Spring frequency in hertz. Zero disables spring action.
+ Supply a finite nonnegative value.
 *>
 extern fn void RevoluteJointId.set_spring_hertz(self, float hertz) @cname("b3RevoluteJoint_SetSpringHertz");
 
@@ -167,9 +151,8 @@ extern fn void RevoluteJointId.set_spring_hertz(self, float hertz) @cname("b3Rev
 extern fn float RevoluteJointId.spring_hertz(self) @cname("b3RevoluteJoint_GetSpringHertz");
 
 <*
- Sets the spring's damping ratio, non-dimensional: 1 settles the hinge on its target without
- overshooting it. box3d asserts the value is finite and non-negative under the same compiled-out
- assertion set_spring_hertz describes.
+ Spring damping ratio. One gives critical damping.
+ Supply a finite nonnegative value.
 *>
 extern fn void RevoluteJointId.set_spring_damping_ratio(self, float damping_ratio) @cname("b3RevoluteJoint_SetSpringDampingRatio");
 
@@ -179,18 +162,14 @@ extern fn void RevoluteJointId.set_spring_damping_ratio(self, float damping_rati
 extern fn float RevoluteJointId.spring_damping_ratio(self) @cname("b3RevoluteJoint_GetSpringDampingRatio");
 
 <*
- Sets the spring's rest angle in radians about the frames' z axis, the angle the spring pulls the
- hinge toward while enable_spring() is on. The spring is the only thing box3d reads it for:
- angle() is the twist between the two local frames and carries no target term, so a hinge settled
- on a target of 0.7 reads 0.7. The value is stored as handed — the constructor clamps a
- definition's target_angle into [-pi, pi], but this setter only asserts the range, and that
- assertion is compiled out here.
+ The target is in radians. Values outside [-pi, pi] are ignored.
 *>
 extern fn void RevoluteJointId.set_target_angle(self, float target_radians) @cname("b3RevoluteJoint_SetTargetAngle");
 
 <*
- The spring's rest angle in radians. 0 on a joint built from a default definition. What box3d
- stored, which is the definition's value clamped into [-pi, pi] or the setter's value unclamped:
- see set_target_angle.
+ The spring target in radians. Construction clamps it to [-pi, pi].
 *>
 extern fn float RevoluteJointId.target_angle(self) @cname("b3RevoluteJoint_GetTargetAngle");
+
+extern fn void RevoluteJointId.set_max_spring_torque(self, float torque) @cname("b3RevoluteJoint_SetMaxSpringTorque");
+extern fn float RevoluteJointId.max_spring_torque(self) @cname("b3RevoluteJoint_GetMaxSpringTorque");

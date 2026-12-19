@@ -525,11 +525,13 @@ fn void wind_pushes_a_shape_downwind() @test {
     b3::ShapeId shape = b3::create_sphere_shape(body, &def, &sphere)!!;
 
     for (int i = 0; i < 60; i++) {
-        b3::shape_apply_wind(shape, wind: { 20.0, 0.0, 0.0 },
-          drag: 1.0,
-          lift: 0.0,
-          max_speed: 100.0,
-          wake: true,);
+        b3::shape_apply_wind(
+            shape: shape,
+            wind: { 20.0, 0.0, 0.0 },
+            drag: 1.0,
+            lift: 0.0,
+            wake: true,
+        );
         b3::world_step(world, 1.0f / 60.0f, 4);
     }
 
@@ -611,4 +613,26 @@ fn void a_sensor_reports_the_shapes_overlapping_it() @test {
 
     assert(visitor.sensor_capacity() == 0, "a shape that is not a sensor reports no capacity");
     assert(visitor.sensor_data(storage[..]).len == 0, "and no overlaps");
+}
+
+fn void a_fully_submerged_sphere_rises_in_denser_water() @test {
+    b3::WorldId world = a_world_with_gravity(-10);
+    defer b3::destroy_world(world);
+    b3::BodyId body = a_dynamic_sphere_at_height(world, -5);
+    b3::ShapeId[1] shapes;
+    b3::ShapeId sphere = body.shapes(shapes[..])[0];
+    for (int i = 0; i < 2; i++) {
+        b3::shape_apply_buoyancy(
+            shape: sphere,
+            water_normal: { 0, 1, 0 },
+            water_position: { 0, 0, 0 },
+            density: 3,
+            water_velocity: { 0, 0, 0 },
+            linear_drag: 0,
+            angular_drag: 0,
+            wake: true,
+        );
+        b3::world_step(world, 0.1, 4);
+    }
+    assert(lies_between(body.linear_velocity().y, 0.99, 1.01));
 }

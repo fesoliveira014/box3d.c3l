@@ -397,3 +397,140 @@ fn void collecting_a_shape_cast_reports_the_swept_fraction() @test {
     assert(hits[0].point.y > 0.49f && hits[0].point.y < 0.51f, "the hit point is on the resting sphere's surface");
     assert(hits[0].normal.y > 0.99f && hits[0].normal.y < 1.01f, "and the surface normal points back along the sweep");
 }
+
+fn void static_queries_ignore_a_dynamic_sphere_at_the_same_position() @test {
+    b3::ShapeId shape;
+    b3::WorldId world = a_world_holding_one_sphere(&shape);
+    defer b3::destroy_world(world);
+    a_dynamic_sphere_at_height(world, 0);
+    b3::QueryFilter filter = b3::default_query_filter();
+    b3::Vec3 point;
+    b3::ShapeProxy proxy = { .points = &point, .count = 1, .radius = 0.25 };
+    b3::Aabb box = { .lower_bound = { -1, -1, -1 }, .upper_bound = { 1, 1, 1 } };
+    RayVisitLog log;
+    b3::world_overlap_aabb_static(
+        world: world,
+        aabb: box,
+        filter: filter,
+        fcn: &log_overlap,
+        context: &log,
+    )!!;
+    assert(log.calls == 1);
+    b3::world_overlap_shape_static(
+        world: world,
+        origin: { 0, 0, 0 },
+        proxy: &proxy,
+        filter: filter,
+        fcn: &log_overlap,
+        context: &log,
+    )!!;
+    assert(log.calls == 2);
+    b3::world_cast_ray_static(
+        world: world,
+        origin: { 0, 4, 0 },
+        translation: { 0, -8, 0 },
+        filter: filter,
+        fcn: &log_visit_and_continue,
+        context: &log,
+    )!!;
+    assert(log.calls == 3);
+    b3::world_cast_shape_static(
+        world: world,
+        origin: { 0, 4, 0 },
+        proxy: &proxy,
+        translation: { 0, -8, 0 },
+        filter: filter,
+        fcn: &log_visit_and_continue,
+        context: &log,
+    )!!;
+    assert(log.calls == 4);
+}
+
+fn void static_queries_reject_missing_callbacks_and_empty_proxies() @test {
+    b3::ShapeId shape;
+    b3::WorldId world = a_world_holding_one_sphere(&shape);
+    defer b3::destroy_world(world);
+    b3::QueryFilter filter = b3::default_query_filter();
+    b3::Vec3 point;
+    b3::ShapeProxy proxy = { .points = &point, .count = 1, .radius = 0.25 };
+    b3::Aabb box = { .lower_bound = { -1, -1, -1 }, .upper_bound = { 1, 1, 1 } };
+    RayVisitLog log;
+    {
+        fault refused;
+        if (catch err = b3::world_overlap_aabb_static(
+            world: world,
+            aabb: box,
+            filter: filter,
+            fcn: null,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+    }
+    {
+        fault refused;
+        if (catch err = b3::world_overlap_shape_static(
+            world: world,
+            origin: { 0, 0, 0 },
+            proxy: &proxy,
+            filter: filter,
+            fcn: null,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+    }
+    {
+        fault refused;
+        proxy.count = 0;
+        if (catch err = b3::world_overlap_shape_static(
+            world: world,
+            origin: { 0, 0, 0 },
+            proxy: &proxy,
+            filter: filter,
+            fcn: &log_overlap,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+        proxy.count = 1;
+    }
+    {
+        fault refused;
+        if (catch err = b3::world_cast_ray_static(
+            world: world,
+            origin: { 0, 4, 0 },
+            translation: { 0, -8, 0 },
+            filter: filter,
+            fcn: null,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+    }
+    {
+        fault refused;
+        if (catch err = b3::world_cast_shape_static(
+            world: world,
+            origin: { 0, 4, 0 },
+            proxy: &proxy,
+            translation: { 0, -8, 0 },
+            filter: filter,
+            fcn: null,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+    }
+    {
+        fault refused;
+        proxy.count = 0;
+        if (catch err = b3::world_cast_shape_static(
+            world: world,
+            origin: { 0, 4, 0 },
+            proxy: &proxy,
+            translation: { 0, -8, 0 },
+            filter: filter,
+            fcn: &log_visit_and_continue,
+            context: &log,
+        )) refused = err;
+        assert(refused == b3::INVALID_DEFINITION);
+        proxy.count = 1;
+    }
+    assert(log.calls == 0);
+}

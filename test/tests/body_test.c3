@@ -4,8 +4,6 @@ import b3;
 
 fn void the_body_types_match_the_c_layout() @test {
     assert(b3::BodyType::size == 4);
-    assert(b3::MotionLocks::size == 6);
-    assert(b3::MotionLocks::alignment == 1);
     assert(b3::MassData::size == 52);
     assert(b3::BodyDef::size == 112);
     assert(b3::BodyDef::alignment == 8);
@@ -249,7 +247,7 @@ fn void user_data_round_trips_on_a_body() @test {
     assert(body.user_data() == &sentinel);
 }
 
-fn void motion_locks_round_trip() @test {
+fn void fixed_rotation_clears_angular_velocity() @test {
     b3::WorldDef wd = b3::default_world_def();
     b3::WorldId world = b3::create_world(&wd)!!;
     defer b3::destroy_world(world);
@@ -258,16 +256,12 @@ fn void motion_locks_round_trip() @test {
     bd.type = b3::BodyType.DYNAMIC;
     b3::BodyId body = b3::create_body(world, &bd)!!;
 
-    b3::MotionLocks locks = { .linear_x = true, .angular_z = true };
-    body.set_motion_locks(locks);
-
-    b3::MotionLocks got = body.motion_locks();
-    assert(got.linear_x);
-    assert(!got.linear_y);
-    assert(!got.linear_z);
-    assert(!got.angular_x);
-    assert(!got.angular_y);
-    assert(got.angular_z);
+    body.set_angular_velocity({ 1, 2, 3 });
+    assert(!body.is_fixed_rotation() && body.angular_velocity().y == 2);
+    body.set_fixed_rotation(true);
+    assert(body.is_fixed_rotation() && body.angular_velocity().y == 0);
+    body.set_fixed_rotation(false);
+    assert(!body.is_fixed_rotation());
 }
 
 fn void each_body_flag_moves_only_itself() @test {

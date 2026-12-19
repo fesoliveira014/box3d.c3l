@@ -11,7 +11,7 @@ typedef MoverJointId = inline JointId;
  A mover joint definition: drives a dynamic character body towards linear_velocity with at most
  max_force newtons, applied only in the xz plane of local frame B. It does not affect rotation.
  Must come from default_mover_joint_def(), which zeroes both fields, so a default mover drives
- nothing. box3d's assertion that max_force is finite and at or above 0 is compiled out here.
+ nothing. Supply a finite nonnegative max_force.
 *>
 struct MoverJointDef {
     inline JointDef base;
@@ -32,10 +32,7 @@ extern fn JointId create_mover_joint_raw(
 ) @cname("b3CreateMoverJoint") @private;
 
 <*
- Sets the velocity of body B relative to body A that the joint drives towards, in metres per
- second along the world axes. Only its projection on local frame B's x and z axes is driven, as
- those axes stand on body B now, so the component along frame B's y axis is ignored. Asserted
- finite under an assertion this build compiles out. The accumulated impulse stands.
+ Set a finite world velocity. The drive uses its projection onto frame B’s xz plane.
 *>
 extern fn void MoverJointId.set_linear_velocity(self, Vec3 velocity) @cname("b3MoverJoint_SetLinearVelocity");
 
@@ -47,10 +44,7 @@ extern fn void MoverJointId.set_linear_velocity(self, Vec3 velocity) @cname("b3M
 extern fn Vec3 MoverJointId.linear_velocity(self) @cname("b3MoverJoint_GetLinearVelocity");
 
 <*
- Sets the ceiling in newtons on the planar force the drive may apply. 0, a default definition's
- value, drives nothing and cancels the impulse the drive held. Asserted finite and at or above 0
- under an assertion this build compiles out: a negative is stored, acts as its magnitude until the
- drive saturates, and then pushes away from the target.
+ A finite nonnegative ceiling in newtons. Zero stops the drive.
 *>
 extern fn void MoverJointId.set_max_velocity_force(self, float max_force) @cname("b3MoverJoint_SetMaxVelocityForce");
 

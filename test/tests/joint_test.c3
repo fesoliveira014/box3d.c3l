@@ -842,14 +842,15 @@ fn void a_joint_event_carries_the_user_data_its_joint_was_given() @test {
 }
 
 fn void the_revolute_joint_types_match_the_c_layout() @test {
-    assert(b3::RevoluteJointDef::size == 152);
+    assert(b3::RevoluteJointDef::size == 160);
     assert(b3::RevoluteJointDef::alignment == 8);
 }
 
 // 0 is exactly representable as a float, so these compare exactly rather than in a band.
-fn void the_default_revolute_joint_definition_zeroes_every_field_it_adds_to_the_base() @test {
+fn void a_default_hinge_has_no_drive_and_unlimited_spring_torque() @test {
     b3::RevoluteJointDef def = b3::default_revolute_joint_def();
 
+    assert(def.max_spring_torque == float::max);
     assert(def.target_angle == 0.0);
     assert(!def.enable_spring, "a default revolute joint is a bare hinge");
     assert(def.hertz == 0.0);
@@ -895,6 +896,8 @@ fn RevoluteHandleReport the_shared_accessors_on_a_new_hinge() {
     b3::BodyId b = a_dynamic_sphere_at(world, 1.0);
     b3::RevoluteJointId hinge = link_with_a_revolute_joint(world, a, b);
 
+    hinge.set_max_spring_torque(31);
+    assert(hinge.max_spring_torque() == 31);
     return {
         .type = hinge.type(),
         .expected_a = a,
@@ -1208,18 +1211,11 @@ fn void the_motor_settings_of_a_hinge_round_trip() @test {
     assert(settings.max_torque_after == 12.5);
 }
 
-// An upstream trait a consumer reaching for the shared accessor would otherwise be caught by:
-// box3d adds the hinge's axial impulse to the constraint torque twice about the same axis, so
-// only the per-type reading is the torque the motor applied.
-fn void the_shared_constraint_torque_reports_twice_a_revolute_motor_torque() @test {
+fn void the_shared_constraint_torque_counts_the_hinge_motor_once() @test {
     HingeTorque torque = the_torques_of_an_arm_heavier_than_its_motor();
-
-    assert(torque.motor_torque > 499.9 && torque.motor_torque < 500.1,
-        "the motor is held at the ceiling it was given");
-    assert(torque.constraint_torque_z > 999.8 && torque.constraint_torque_z < 1000.2);
-
+    assert(torque.motor_torque > 499.9 && torque.motor_torque < 500.1);
     float ratio = torque.constraint_torque_z / torque.motor_torque;
-    assert(ratio > 1.999 && ratio < 2.001, "the shared accessor double-counts the hinge axis");
+    assert(ratio > 0.999 && ratio < 1.001);
 }
 
 // The same motor as the drive above with a limit in its definition, run for twice as long as an
@@ -1832,6 +1828,11 @@ fn RopeConstructionLengths the_rest_lengths_a_rope_takes_from_its_definition() {
     joint_def.body_id_a = anchor;
     joint_def.body_id_b = hanging;
     joint_def.length = 0.0;
+    fault refused;
+    if (catch err = b3::create_distance_joint(world, &joint_def)) refused = err;
+    assert(refused == b3::INVALID_HANDLE);
+
+    joint_def.length = 0.001;
     b3::DistanceJointId slack = b3::create_distance_joint(world, &joint_def)!!;
 
     joint_def.length = 1.0e7;
@@ -1849,14 +1850,11 @@ fn RopeConstructionLengths the_rest_lengths_a_rope_takes_from_its_definition() {
 
 // Construction does not run the setter's clamp: it raises the definition's length to the slop and
 // gives it no ceiling of its own, so a definition keeps a length the setter would have cut down.
-// A zero length is not refused either, because the check that would have refused it is compiled
-// out of this build. The slop and box3d's huge value both scale with the length unit, so neither
-// is asserted as a bare number; 1.0e7 is the definition's own and is exactly representable.
 fn void the_rest_length_of_a_new_rope_is_the_one_construction_stored() @test {
     RopeConstructionLengths lengths = the_rest_lengths_a_rope_takes_from_its_definition();
 
     assert(lengths.under_the_slop == 0.005f * b3::length_units_per_meter(),
-        "a definition length of zero arrives raised to the slop rather than refused");
+        "a small positive length is raised to the slop");
     assert(lengths.over_the_ceiling == 1.0e7f,
         "and one far past the setter's ceiling arrives untouched, because construction has none");
     assert(lengths.through_the_setter == 1.0e5f * b3::length_units_per_meter(),
@@ -2263,14 +2261,10 @@ fn void the_spring_force_range_of_a_new_rope_is_unbounded_either_way() @test {
     assert(forces.from_construction.upper == float::max, "and lets it pull by as much");
 }
 
-// The asymmetry between the joint's three range setters, pinned. set_length_range one accessor
-// away clamps both ends and swaps them into order; this one does neither, because the assertion
-// it would have refused an inverted pair with is compiled out of this build.
-fn void an_inverted_spring_force_range_comes_back_the_way_it_arrived() @test {
+fn void an_inverted_spring_force_range_leaves_the_limits_unchanged() @test {
     RopeSpringForces forces = the_spring_force_ranges_a_rope_takes_from_its_setter();
-
-    assert(forces.inverted.lower == 7.0, "the lower force is the 7 it was handed, not the smaller of the pair");
-    assert(forces.inverted.upper == -3.0, "and the upper force the -3, neither clamped nor swapped into order");
+    assert(forces.inverted.lower == -float::max);
+    assert(forces.inverted.upper == float::max);
 }
 
 // A sphere at the rest length the motor tests build their joint with, so a joint that holds its
@@ -2501,11 +2495,6 @@ fn void the_motor_settings_of_a_rope_round_trip() @test {
     assert(settings.max_force_after == 12.5);
 }
 
-// The relationship a consumer reaching for the shared accessor needs, and it is not the revolute
-// joint's: box3d sums this joint's axial impulses once and lays the total along the segment
-// between the anchors, so with the spring silent at 0 hertz and no limit the motor is the whole
-// sum. The vector points from the anchor down to the hanging body, which is the direction the
-// motor drives it, so a positive motor force reads as a negative y component.
 fn void the_shared_constraint_force_carries_a_distance_motor_force_once() @test {
     RopeDrive driven = a_driven_rope(
       enable_spring: true,
@@ -3004,7 +2993,7 @@ fn SliderLimits the_limits_of_a_slider_set_to(float lower, float upper) {
     return {.lower = slider.lower_limit(), .upper = slider.upper_limit()};
 }
 
-fn SliderLimits the_limits_of_a_slider_whose_definition_reversed_them() {
+fn fault reversed_slider_limit_fault() {
     b3::WorldDef world_def = b3::default_world_def();
     b3::WorldId world = b3::create_world(&world_def)!!;
     defer b3::destroy_world(world);
@@ -3018,9 +3007,9 @@ fn SliderLimits the_limits_of_a_slider_whose_definition_reversed_them() {
     joint_def.enable_limit = true;
     joint_def.lower_translation = 1.0;
     joint_def.upper_translation = -1.0;
-    b3::PrismaticJointId slider = b3::create_prismatic_joint(world, &joint_def)!!;
-
-    return {.lower = slider.lower_limit(), .upper = slider.upper_limit()};
+    if (catch err = b3::create_prismatic_joint(world, &joint_def)) return err;
+    fault accepted;
+    return accepted;
 }
 
 struct SliderLimitFlags {
@@ -3105,13 +3094,8 @@ fn void translation_limits_far_out_are_left_where_they_were_put() @test {
     assert(limits.upper == 10.0);
 }
 
-// The other half of that asymmetry: the constructor applies neither correction. box3d asserts the
-// definition's pair is already ordered and this release build compiles that assertion out.
-fn void a_definition_that_reverses_its_two_translations_builds_a_slider_that_keeps_them_reversed() @test {
-    SliderLimits limits = the_limits_of_a_slider_whose_definition_reversed_them();
-
-    assert(limits.lower == 1.0, "the definition's lower translation, above its upper one, arrives intact");
-    assert(limits.upper == -1.0, "where the same pair through set_limits comes back ordered");
+fn void a_slider_definition_with_reversed_limits_is_refused() @test {
+    assert(reversed_slider_limit_fault() == b3::INVALID_HANDLE);
 }
 
 fn void the_limit_flag_of_a_slider_starts_off_and_round_trips() @test {
@@ -3314,19 +3298,19 @@ fn SliderAxialForces the_axial_force_of_a_sprung_slider_around_toggling_its_flag
         b3::world_step(world, 1.0f / 60.0f, 4);
     }
 
-    SliderAxialForces forces = {.settled = slider.constraint_force().z};
+    SliderAxialForces forces = {.settled = slider.constraint_force().x};
 
     slider.enable_motor(true);
     slider.enable_motor(false);
-    forces.after_the_motor_flag = slider.constraint_force().z;
+    forces.after_the_motor_flag = slider.constraint_force().x;
 
     slider.enable_limit(true);
     slider.enable_limit(false);
-    forces.after_the_limit_flag = slider.constraint_force().z;
+    forces.after_the_limit_flag = slider.constraint_force().x;
 
     slider.enable_spring(false);
     slider.enable_spring(true);
-    forces.after_the_spring_flag = slider.constraint_force().z;
+    forces.after_the_spring_flag = slider.constraint_force().x;
     return forces;
 }
 
@@ -3410,41 +3394,21 @@ fn void the_motor_settings_of_a_slider_round_trip() @test {
     assert(settings.max_force_after == 12.5);
 }
 
-// The relationship a consumer reaching for the shared accessor needs, and it is neither of the two
-// the earlier joint types show. box3d sums this joint's axial impulses once, the way the distance
-// joint's are summed and not twice the way the revolute joint's are, so the magnitudes agree — but
-// it lays the total along local frame A's z axis while the slider runs along that frame's x axis.
-// The frames are identity here, so the body is moving along world x under a force reported along
-// world z. Gravity is off in this row and no spring or limit is live, so the axial sum is the only
-// impulse the joint holds and the other two components are empty for want of a load, not because
-// the accessor leaves the sliding axis clear.
-fn void the_shared_constraint_force_carries_the_motor_force_across_the_sliding_axis() @test {
+fn void the_shared_constraint_force_carries_the_motor_force_along_the_sliding_axis() @test {
     SliderMotorDrive driven = a_slider_motor_driven_to(true, 25.0, 0.0);
-
-    assert(driven.translation > 0.75f && driven.translation < 0.78f, "the slider is moving along the joint's x axis");
-    assert(driven.constraint_force.x > -0.001f && driven.constraint_force.x < 0.001f,
-        "and with nothing loading the joint across that axis it carries no transverse reaction");
-    assert(driven.constraint_force.y > -0.001f && driven.constraint_force.y < 0.001f);
-
-    float ratio = driven.constraint_force.z / driven.motor_force;
-    assert(ratio > 0.999f && ratio < 1.001f, "the whole of it lies along z, at the motor force counted once");
+    assert(driven.translation > 0.75f && driven.translation < 0.78f);
+    assert(math::abs(driven.constraint_force.y) < 0.001f);
+    assert(math::abs(driven.constraint_force.z) < 0.001f);
+    float ratio = driven.constraint_force.x / driven.motor_force;
+    assert(ratio > 0.999f && ratio < 1.001f);
 }
 
-// The row that gives the joint a transverse load, and it shows that what displaces the components
-// is a permutation of all three rather than the axial term alone. Gravity pulls the body along y,
-// the slider holds it there, and the reaction comes back on world x — the one direction of the
-// three the slider leaves free. 654.5 newtons is the body's own weight: a sphere of radius 0.25 at
-// the default density under ten metres per second squared.
-fn void a_load_across_the_slider_is_reported_along_the_axis_it_slides_on() @test {
+fn void a_slider_reports_the_transverse_reaction_along_the_load_axis() @test {
     SliderMotorDrive loaded = a_slider_motor_driven_to(true, 25.0, -10.0);
-
-    assert(loaded.constraint_force.x > 654.0f && loaded.constraint_force.x < 655.0f,
-        "the whole of the transverse reaction is reported along the sliding axis");
-    assert(loaded.constraint_force.y > -0.001f && loaded.constraint_force.y < 0.001f,
-        "and nothing at all along the axis the load actually pulls on");
-
-    float ratio = loaded.constraint_force.z / loaded.motor_force;
-    assert(ratio > 0.999f && ratio < 1.001f, "while the axial sum sits where the row above found it");
+    assert(loaded.constraint_force.y > 654.0f && loaded.constraint_force.y < 655.0f);
+    assert(math::abs(loaded.constraint_force.z) < 0.001f);
+    float ratio = loaded.constraint_force.x / loaded.motor_force;
+    assert(ratio > 0.999f && ratio < 1.001f);
 }
 
 // Same accessor name, different contract, across joint types: this joint's spring flag discards
@@ -4473,18 +4437,12 @@ fn void a_motor_joints_linear_spring_holds_the_weight_the_shared_constraint_forc
     assert(held[2] > -0.02 && held[2] < 0.0, "still there two seconds later");
 }
 
-// box3d's warm start re-applies the spring's accumulated impulse every substep whatever the
-// ceiling says, and the ceiling only gates the solve that would have updated it, so the impulse a
-// silenced spring holds goes on being applied. The two controls are what make this discriminate:
-// the row above never drops its ceiling and the row below never raises it, and the silenced body
-// lands on the first rather than the second.
-fn void dropping_a_spring_ceiling_leaves_the_impulse_it_holds_standing() @test {
+fn void dropping_a_spring_ceiling_releases_the_body() @test {
     float[3] silenced = a_sprung_motor_joint_over_four_seconds(SpringCeiling.SILENCED_HALFWAY);
     float[3] never = a_sprung_motor_joint_over_four_seconds(SpringCeiling.NEVER_RAISED);
 
     assert(silenced[0] > -0.02 && silenced[0] < 0.0, "the spring was working when its ceiling was dropped");
-    assert(silenced[2] > -0.02 && silenced[2] < 0.0,
-        "and the body does not move over the two seconds that follow");
+    assert(silenced[2] > -21.0 && silenced[2] < -19.0, "two seconds of free fall");
     assert(never[0] > -21.0 && never[0] < -19.0,
         "where a spring whose ceiling was never raised holds nothing and the body falls");
     assert(never[1] > -0.001 && never[1] < 0.001, "reporting no force at all");
@@ -4572,6 +4530,7 @@ fn BallConeLimits the_cone_limits_a_ball_keeps() {
 
     BallConeLimits limits = {.on_a_default_ball = bare.cone_limit()};
 
+    bare.set_cone_limit(0.5);
     bare.set_cone_limit(-0.5);
     limits.after_a_negative_angle = bare.cone_limit();
     bare.set_cone_limit(99.0);
@@ -4707,26 +4666,12 @@ fn void a_twist_limit_holds_the_turn_at_the_angle_it_was_given() @test {
     assert(held.cone > -0.001 && held.cone < 0.001);
 }
 
-// -0.5 and 99 are exactly representable as floats and this setter bounds neither end, so they
-// compare exactly. A negative cone is not a range box3d documents anywhere; it is what the setter
-// stores because the assertion that would have caught it is compiled out of this build.
-fn void a_cone_angle_outside_every_range_box3d_names_is_kept_as_it_was_handed() @test {
+fn void out_of_range_cone_angles_leave_the_current_limit_intact() @test {
     BallConeLimits limits = the_cone_limits_a_ball_keeps();
-
-    assert(limits.on_a_default_ball == 0.0, "a default spherical joint carries no cone");
-    assert(limits.after_a_negative_angle == -0.5, "the setter clamps neither end");
-    assert(limits.after_an_angle_far_out == 99.0);
-}
-
-// The other half of that divergence: the constructor clamps the same field where the setter does
-// not, so the 2.0 radians this definition asks for arrives as pi/2 while set_cone_limit's 99 stays
-// 99. The clamp is asserted against the expression rather than the 1.570796 it prints.
-fn void a_definition_asking_for_a_wider_cone_than_the_constructor_allows_is_narrowed_to_it() @test {
-    BallConeLimits limits = the_cone_limits_a_ball_keeps();
-
-    assert(limits.from_a_definition_far_out == 0.5f * (float)math::PI,
-        "the constructor clamps the cone to a right angle, half the range this field's own prose gives it");
-    assert(limits.after_an_angle_far_out == 99.0, "where the setter for the same field keeps what it was handed");
+    assert(limits.on_a_default_ball == 0);
+    assert(limits.after_a_negative_angle == 0.5);
+    assert(limits.after_an_angle_far_out == 0.5);
+    assert(limits.from_a_definition_far_out == 0.5f * (float)math::PI);
 }
 
 // 1 and -1 are exactly representable and sit well inside the clamp, so the swap shows up exactly
@@ -4763,12 +4708,8 @@ fn void the_two_limit_flags_of_a_ball_start_off_and_round_trip() @test {
     assert(!flags.twist_after_disabling);
 }
 
-// Four components no two of which are equal, so a transposed pair fails the round trip where a
-// symmetric quaternion would pass under any permutation. Neither is a unit quaternion and box3d
-// normalises neither: the first sits a hair under unit length, and the second is far enough
-// outside it that no rounding could account for the difference.
-const b3::Quat A_TARGET_A_DEFINITION_CARRIES = { .i = 0.1, .j = 0.2, .k = 0.3, .l = 0.927 };
-const b3::Quat A_TARGET_THE_SETTER_IS_HANDED = { .i = -0.4, .j = 0.55, .k = 0.15, .l = 1.6 };
+const b3::Quat A_TARGET_A_DEFINITION_CARRIES = { .i = 0.1, .j = 0.2, .k = 0.3, .l = 0.92736185 };
+const b3::Quat A_TARGET_THE_SETTER_IS_HANDED = { .i = -0.4, .j = 0.55, .k = 0.15, .l = 0.717635 };
 
 // A turn of 0.7 radians about z, as a unit quaternion, so the spring below has a reachable target
 // and the twist angle it settles on is a number the test can name.
@@ -4822,6 +4763,7 @@ fn BallSpring the_spring_settings_of_a_ball_before_and_after_the_setters() {
     };
 
     ball.set_target_rotation(A_TARGET_THE_SETTER_IS_HANDED);
+    ball.set_target_rotation({ .l = 2 });
     ball.set_spring_hertz(3.0);
     ball.set_spring_damping_ratio(1.5);
     ball.enable_spring(false);
@@ -4983,11 +4925,7 @@ fn SprungBall a_ball_a_spring_turns_towards_its_target(bool enable_spring) {
     return {.rotation = sprung.rotation(), .twist = ball.twist_angle(), .awake = sprung.is_awake()};
 }
 
-// box3d asserts the target is a valid quaternion and this build compiles that assertion out, so
-// what reaches the solver is whatever was handed over — neither path normalises it. The squared
-// length is what says so: a normalising store would have returned 1 for both, and the setter's
-// target squares to 3.045.
-fn void a_quaternion_target_round_trips_through_both_paths_without_being_normalised() @test {
+fn void a_unit_quaternion_target_round_trips_through_both_paths() @test {
     BallSpring spring = the_spring_settings_of_a_ball_before_and_after_the_setters();
 
     assert(spring.target.i == A_TARGET_A_DEFINITION_CARRIES.i, "the definition's target arrives intact");
@@ -4999,11 +4937,6 @@ fn void a_quaternion_target_round_trips_through_both_paths_without_being_normali
     assert(spring.target_after.j == A_TARGET_THE_SETTER_IS_HANDED.j);
     assert(spring.target_after.k == A_TARGET_THE_SETTER_IS_HANDED.k);
     assert(spring.target_after.l == A_TARGET_THE_SETTER_IS_HANDED.l);
-
-    b3::Quat kept = spring.target_after;
-    float squared_length = kept.i * kept.i + kept.j * kept.j + kept.k * kept.k + kept.l * kept.l;
-    assert(squared_length > 3.0 && squared_length < 3.1,
-        "the quaternion box3d kept is nowhere near unit length");
 
     assert(spring.target_on_a_bare_ball.i == 0.0, "a default spherical joint carries the identity target");
     assert(spring.target_on_a_bare_ball.j == 0.0);
@@ -5110,20 +5043,14 @@ fn void the_shared_constraint_torque_is_the_motors_own_on_a_ball_with_nothing_el
         "and both are reading a motor that is working, not a pair of zeroes agreeing");
 }
 
-// box3d applies the cone's impulse along the swing axis with one sign and adds it into the shared
-// torque with the other, so a cone that has stopped a motor dead reports the sum of the two rather
-// than the nothing they come to. The row is the same fixture with the cone armed: the ball is held
-// at the 0.3 radians the cone was built with while the motor goes on pushing at its ceiling, and
-// the shared reading is twice that ceiling.
-fn void a_cone_holding_a_motor_adds_to_the_shared_torque_where_the_two_should_cancel() @test {
+fn void a_cone_holding_a_motor_cancels_its_torque() @test {
     DrivenBall held = a_ball_driven_by_its_motor_for_half_a_second(BallDrive.HELD_BY_ITS_CONE);
 
     assert(held.awake, "the reading is the cone holding the motor rather than a body left unstepped");
     assert(held.cone > 0.29 && held.cone < 0.31, "the cone holds the swing at the angle it was built with");
     assert(held.motor_torque.x > 4.9 && held.motor_torque.x < 5.1,
         "while the motor goes on pushing against it at its ceiling");
-    assert(held.constraint_torque.x > 9.9 && held.constraint_torque.x < 10.1,
-        "and the shared torque adds the cone's share to the motor's instead of subtracting it");
+    assert(math::abs(held.constraint_torque.x) < 0.1);
 }
 
 // The ceiling is stored as handed through both paths, so a negative one reaches the solver, and
@@ -5627,8 +5554,7 @@ fn void a_spin_motor_turns_the_wheel_at_the_speed_it_was_given() @test {
     assert(driven.awake, "so the reading is a motor working rather than a body that stopped being stepped");
     assert(driven.measured_speed > 1.999 && driven.measured_speed < 2.001,
         "a second is long enough for the motor to reach the two radians a second it was asked for");
-    assert(driven.torque > -786.0 && driven.torque < -784.8,
-        "and what spin_torque() reports there is the correction for the doubled impulse, not the motor's torque");
+    assert(math::abs(driven.torque) < 0.001);
 
     assert(steered.awake);
     assert(steered.measured_speed > 1.999 && steered.measured_speed < 2.001,
@@ -5644,14 +5570,14 @@ fn void a_spin_motor_turns_the_wheel_at_the_speed_it_was_given() @test {
 
 // A binding that swapped these two names would pass any settled reading, where the two agree. This
 // row does not settle: a tenth of a newton-metre cannot bring the wheel to two radians a second in
-// a second, so the motor is still pinned on its ceiling and the wheel is turning at a sixteenth of
+// a second, so the motor is still pinned on its ceiling and the wheel is turning at about a thirty-second of
 // the speed it is being driven towards.
 fn void the_speed_a_spin_motor_is_given_and_the_speed_the_wheel_turns_at_are_two_readings() @test {
     SpunWheel starved = a_wheel_spun_by_its_motor_for_a_second(WheelSpin.STARVED_OF_TORQUE);
 
     assert(starved.awake);
     assert(starved.target_speed == 2.0, "the target is what the definition asked for, unmoved by the run");
-    assert(starved.measured_speed > 0.121 && starved.measured_speed < 0.123,
+    assert(starved.measured_speed > 0.060 && starved.measured_speed < 0.062,
         "and the measured rate is the wheel's own, nowhere near it");
     assert(starved.measured_speed < 1.0 && starved.target_speed > 1.9,
         "so reading either of the two through the other's name fails here");
@@ -5659,20 +5585,12 @@ fn void the_speed_a_spin_motor_is_given_and_the_speed_the_wheel_turns_at_are_two
         "which is the ceiling holding the wheel back, reported as the torque the motor is applying");
 }
 
-// Across the nine types the shared accessors have been right, doubled, permuted and mis-axed. On
-// this one the torque is the spin channel alone: box3d leaves the steering channel and the
-// constraint holding the spin axis in place out of it, and lays what is left along local frame A's
-// z axis rather than the spin axis, which is frame B's. The two are the same vector here because
-// both frames are at identity and body A never turns.
-fn void the_shared_torque_on_a_wheel_joint_carries_the_spin_channel_and_nothing_else() @test {
-    SpunWheel driven = a_wheel_spun_by_its_motor_for_a_second(WheelSpin.DRIVEN);
-
-    assert(driven.constraint_torque.z == driven.torque,
-        "the whole of the shared torque is the torque spin_torque() reports");
-    assert(driven.constraint_torque.z > -786.0 && driven.constraint_torque.z < -784.8);
-    assert(driven.constraint_torque.x > -0.01 && driven.constraint_torque.x < 0.01,
-        "and nothing lands on the other two axes");
-    assert(driven.constraint_torque.y > -0.01 && driven.constraint_torque.y < 0.01);
+fn void a_torque_limited_wheel_reports_the_spin_reaction_on_the_axle() @test {
+    SpunWheel driven = a_wheel_spun_by_its_motor_for_a_second(WheelSpin.STARVED_OF_TORQUE);
+    assert(driven.constraint_torque.z == driven.torque);
+    assert(driven.constraint_torque.z > 0.0999 && driven.constraint_torque.z < 0.1001);
+    assert(math::abs(driven.constraint_torque.x) < 0.01);
+    assert(math::abs(driven.constraint_torque.y) < 0.01);
 }
 
 enum WheelLoad {
@@ -5687,13 +5605,6 @@ struct LoadedWheel {
     bool awake;
 }
 
-// Gravity is the load and the suspension axis is world x, so the first two rows push along the axis
-// and the third across it. Five seconds at 1/60 s, because the 1 Hz suspension spring is still
-// settling at two and the axial reading drifts by a tenth of a newton until it stops. The middle
-// row sets the first's suspension limits to a travel the wheel cannot reach and nothing arms — a
-// lower of five metres and an upper of ninety-nine. Both values move, and it is the lower alone
-// the reading picks up: the leak is five times the inverse sub-step and not a hundred and four
-// times it.
 fn LoadedWheel a_wheel_held_against_gravity_for_five_seconds(WheelLoad row) {
     b3::WorldDef world_def = b3::default_world_def();
     world_def.gravity = row == WheelLoad.ACROSS_THE_SUSPENSION_AXIS
@@ -5719,33 +5630,17 @@ fn LoadedWheel a_wheel_held_against_gravity_for_five_seconds(WheelLoad row) {
     return {.force = wheel.constraint_force(), .weight = 10.0f * hanging.mass(), .awake = hanging.is_awake()};
 }
 
-// The two loads are the same weight held by two different channels, and both come back one axis
-// over: the load along the suspension axis, which is frame A's x, reads on z, and the load across
-// it, which the point-to-line constraint carries on frame A's y, reads on x. The third assertion is
-// the one that says the axial number is not a force at all — a five-metre travel the wheel never
-// reaches and no solve reads moves it by five times the inverse sub-step, exactly 1200 newtons.
-fn void the_shared_force_on_a_wheel_joint_is_permuted_and_carries_a_travel_that_is_no_force() @test {
+fn void the_wheel_reports_the_load_along_each_axis_independently_of_unused_travel() @test {
     LoadedWheel axial = a_wheel_held_against_gravity_for_five_seconds(WheelLoad.ALONG_THE_SUSPENSION_AXIS);
     LoadedWheel travelled = a_wheel_held_against_gravity_for_five_seconds(WheelLoad.ALONG_IT_WITH_A_LOWER_TRAVEL_SET);
     LoadedWheel across = a_wheel_held_against_gravity_for_five_seconds(WheelLoad.ACROSS_THE_SUSPENSION_AXIS);
 
-    float axial_error = axial.force.z - axial.weight;
-    float across_error = across.force.x - across.weight;
-    float travel_leak = travelled.force.z - axial.force.z;
-
     assert(axial.awake && travelled.awake && across.awake);
-    assert(axial_error > -0.2 && axial_error < 0.2,
-        "the spring is holding the wheel's whole weight along frame A's x axis, and it reads on z");
-    assert(axial.force.x > -0.01 && axial.force.x < 0.01);
-    assert(axial.force.y > -0.01 && axial.force.y < 0.01);
-
-    assert(across_error > -0.2 && across_error < 0.2,
-        "and the same weight held across that axis reads one slot over again");
-    assert(across.force.y > -0.01 && across.force.y < 0.01);
-    assert(across.force.z > -0.01 && across.force.z < 0.01);
-
-    assert(travel_leak > 1199.5 && travel_leak < 1200.5,
-        "a travel the wheel never reaches is summed into the axial term as though it were an impulse");
+    assert(math::abs(axial.force.x - axial.weight) < 0.2);
+    assert(math::abs(axial.force.y) < 0.01 && math::abs(axial.force.z) < 0.01);
+    assert(math::abs(across.force.y - across.weight) < 0.2);
+    assert(math::abs(across.force.x) < 0.01 && math::abs(across.force.z) < 0.01);
+    assert(math::abs(travelled.force.x - axial.force.x) < 0.2);
 }
 
 struct SuspendedWheel {
@@ -5812,7 +5707,8 @@ fn WheelSuspensionLimits the_suspension_limits_a_wheel_keeps() {
     b3::WheelJointId wheel = link_with_a_wheel_joint(world, chassis, spinning);
 
     WheelSuspensionLimits limits;
-    wheel.set_suspension_limits(3.0, -3.0);
+    wheel.set_suspension_limits(-0.25, 0.5);
+    wheel.set_suspension_limits(1.0, -1.0);
     limits.reversed_lower = wheel.lower_suspension_limit();
     limits.reversed_upper = wheel.upper_suspension_limit();
 
@@ -5822,16 +5718,11 @@ fn WheelSuspensionLimits the_suspension_limits_a_wheel_keeps() {
     return limits;
 }
 
-// Two pairs, because neither separates this contract from all the others on its own. The reversed
-// pair is one every other setter in the family orders — revolute, prismatic and distance all return
-// -3 and 3 for these arguments — and the wide pair is one revolute clamps to +-0.99 pi and distance
-// clamps to its slop, while prismatic leaves it exactly where it is. Only the two together say the
-// pair is neither ordered nor bounded.
-fn void a_wheels_suspension_limits_are_neither_ordered_nor_bounded() @test {
+fn void a_wheel_ignores_reversed_suspension_limits() @test {
     WheelSuspensionLimits limits = the_suspension_limits_a_wheel_keeps();
 
-    assert(limits.reversed_lower == 3.0, "the pair stays reversed where every other type's setter swaps it");
-    assert(limits.reversed_upper == -3.0);
+    assert(limits.reversed_lower == -0.25);
+    assert(limits.reversed_upper == 0.5);
     assert(limits.wide_lower == -99.0, "and a pair far outside anything the wheel can reach stays where it was put");
     assert(limits.wide_upper == 99.0);
 }
@@ -6145,6 +6036,7 @@ fn WheelSteeringLimits the_steering_limits_and_target_a_wheel_keeps() {
     b3::WheelJointId wheel = link_with_a_wheel_joint(world, chassis, steered);
 
     WheelSteeringLimits limits;
+    wheel.set_steering_limits(-0.25, 0.5);
     wheel.set_steering_limits(1.0, -1.0);
     limits.reversed_lower = wheel.lower_steering_limit();
     limits.reversed_upper = wheel.upper_steering_limit();
@@ -6158,17 +6050,11 @@ fn WheelSteeringLimits the_steering_limits_and_target_a_wheel_keeps() {
     return limits;
 }
 
-// Two pairs, because neither separates this contract from all the others on its own. A reversed
-// radian is a pair every other setter in the family orders — revolute, prismatic and distance all
-// return -1 and 1 for these arguments — and the wide pair is one revolute clamps to +-0.99 pi and
-// distance clamps to its slop, while prismatic leaves it exactly where it is. Only the two
-// together say the pair is neither ordered nor bounded. The target is a third contract again: the
-// same number reaching a revolute joint through its definition comes back folded into +-pi.
-fn void a_wheels_steering_limits_and_target_are_neither_ordered_nor_bounded() @test {
+fn void a_wheel_ignores_reversed_steering_limits() @test {
     WheelSteeringLimits limits = the_steering_limits_and_target_a_wheel_keeps();
 
-    assert(limits.reversed_lower == 1.0, "the pair stays reversed where every other type's setter swaps it");
-    assert(limits.reversed_upper == -1.0);
+    assert(limits.reversed_lower == -0.25);
+    assert(limits.reversed_upper == 0.5);
     assert(limits.wide_lower == -99.0,
         "and a pair far beyond any angle the wheel can be held at stays where it was put");
     assert(limits.wide_upper == 99.0);

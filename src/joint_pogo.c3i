@@ -11,8 +11,7 @@ typedef PogoJointId = inline JointId;
  A pogo joint definition: a spring holding body B off body A, measured along local frame B's
  y-axis and pushing along normal. impulse and velocity seed its internal state, for a pogo
  recreated every frame. Must come from default_pogo_joint_def(), which sets normal to (0, 1, 0)
- and zeroes the rest, so a default pogo pushes nothing. box3d's assertions that normal has unit
- length and the other fields are finite and non-negative are compiled out here.
+ and zeroes the rest, so a default pogo pushes nothing. The normal must be a unit vector.
 *>
 struct PogoJointDef {
     inline JointDef base;
@@ -39,8 +38,8 @@ extern fn JointId create_pogo_joint_raw(
 ) @cname("b3CreatePogoJoint") @private;
 
 <*
- Sets the length the spring rests at, measured from anchor A to anchor B along local frame B's
- y-axis. Asserted finite and at or above 0 under an assertion this build compiles out.
+ Spring rest length in metres.
+ Supply a finite nonnegative value.
 *>
 extern fn void PogoJointId.set_rest_length(self, float length) @cname("b3PogoJoint_SetRestLength");
 
@@ -50,8 +49,8 @@ extern fn void PogoJointId.set_rest_length(self, float length) @cname("b3PogoJoi
 extern fn float PogoJointId.rest_length(self) @cname("b3PogoJoint_GetRestLength");
 
 <*
- Sets the spring's stiffness in hertz, asserted finite and at or above 0 under an assertion this
- build compiles out. 0 stops the spring and clears its impulse and velocity on the next step.
+ Spring frequency in hertz. Zero disables spring action.
+ Supply a finite nonnegative value.
 *>
 extern fn void PogoJointId.set_spring_hertz(self, float hertz) @cname("b3PogoJoint_SetSpringHertz");
 
@@ -61,8 +60,8 @@ extern fn void PogoJointId.set_spring_hertz(self, float hertz) @cname("b3PogoJoi
 extern fn float PogoJointId.spring_hertz(self) @cname("b3PogoJoint_GetSpringHertz");
 
 <*
- Sets the spring's damping ratio, non-dimensional. Asserted finite and at or above 0 under an
- assertion this build compiles out.
+ Spring damping ratio. One gives critical damping.
+ Supply a finite nonnegative value.
 *>
 extern fn void PogoJointId.set_spring_damping_ratio(self, float damping_ratio) @cname("b3PogoJoint_SetSpringDampingRatio");
 
@@ -72,9 +71,8 @@ extern fn void PogoJointId.set_spring_damping_ratio(self, float damping_ratio) @
 extern fn float PogoJointId.spring_damping_ratio(self) @cname("b3PogoJoint_GetSpringDampingRatio");
 
 <*
- Sets the ceiling in newtons on the force pulling body B towards body A, which decides how hard
- the body sticks to the ground. Asserted finite and at or above 0 under an assertion this build
- compiles out.
+ Maximum tension in newtons.
+ Supply a finite nonnegative value.
 *>
 extern fn void PogoJointId.set_max_tension_force(self, float force) @cname("b3PogoJoint_SetMaxTensionForce");
 
@@ -84,9 +82,8 @@ extern fn void PogoJointId.set_max_tension_force(self, float force) @cname("b3Po
 extern fn float PogoJointId.max_tension_force(self) @cname("b3PogoJoint_GetMaxTensionForce");
 
 <*
- Sets the ceiling in newtons on the force pushing body B away from body A, which decides how much
- weight the spring carries. Asserted finite and at or above 0 under an assertion this build
- compiles out.
+ Maximum compression force in newtons.
+ Supply a finite nonnegative value.
 *>
 extern fn void PogoJointId.set_max_compression_force(self, float force) @cname("b3PogoJoint_SetMaxCompressionForce");
 
@@ -96,8 +93,7 @@ extern fn void PogoJointId.set_max_compression_force(self, float force) @cname("
 extern fn float PogoJointId.max_compression_force(self) @cname("b3PogoJoint_GetMaxCompressionForce");
 
 <*
- Sets the world-space direction the spring pushes along, the ground normal under body B. Asserted
- finite and of unit length under an assertion this build compiles out; it is stored unnormalised.
+ Supply a finite unit ground normal in world space.
 *>
 extern fn void PogoJointId.set_normal(self, Vec3 normal) @cname("b3PogoJoint_SetNormal");
 

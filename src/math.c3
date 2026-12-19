@@ -55,3 +55,22 @@ fn SegmentDistanceResult? line_distance(Vec3 p1, Vec3 d1, Vec3 p2, Vec3 d2) {
       d2: d2,
     );
 }
+
+<*
+ Box3D's minimax approximation in radians. The origin maps to zero.
+*>
+fn float atan2(float y, float x) {
+    if (x == 0 && y == 0) return 0;
+    float ax = x < 0 ? -x : x;
+    float ay = y < 0 ? -y : y;
+    float a = ay > ax ? ax / ay : ay / ax;
+    float s = a * a;
+    float c = s * a;
+    float q = s * s;
+    float r = 0.024840285f * q + 0.18681418f;
+    float t = -0.094097948f * q - 0.33213072f;
+    r = (r * s + t) * c + a;
+    if (ay > ax) r = 1.57079637f - r;
+    if (x < 0) r = 3.14159274f - r;
+    return y < 0 ? -r : r;
+}

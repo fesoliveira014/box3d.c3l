@@ -234,4 +234,22 @@ extern fn void set_mesh_raw(ShapeId shape_id, MeshData* mesh, Vec3 scale) @cname
 extern fn Aabb ShapeId.aabb(self) @cname("b3Shape_GetAABB");
 extern fn MassData ShapeId.compute_mass_data(self) @cname("b3Shape_ComputeMassData");
 extern fn Vec3 ShapeId.closest_point(self, Vec3 target) @cname("b3Shape_GetClosestPoint");
-extern fn void shape_apply_wind(ShapeId shape, Vec3 wind, float drag, float lift, float max_speed, bool wake) @cname("b3Shape_ApplyWind");
+<*
+ Requires a prior nonzero step. The solver limits the force internally.
+*>
+extern fn void shape_apply_wind(ShapeId shape, Vec3 wind, float drag, float lift, bool wake) @cname("b3Shape_ApplyWind");
+
+<*
+ Applies buoyancy and drag to a sphere, capsule or hull after a nonzero step.
+ Use an outward unit normal, a world point on the surface and nonnegative density and drag.
+*>
+extern fn void shape_apply_buoyancy(
+  ShapeId shape,
+  Vec3 water_normal,
+  Pos water_position,
+  float density,
+  Vec3 water_velocity,
+  float linear_drag,
+  float angular_drag,
+  bool wake,
+) @cname("b3Shape_ApplyBuoyancy");

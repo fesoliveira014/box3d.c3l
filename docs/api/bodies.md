@@ -37,7 +37,7 @@ callback the step runs).
 `default_body_def` gives a `STATIC` body at the origin with identity rotation, gravity scale 1,
 sleeping allowed, awake, enabled, contact recycling on, and a sleep threshold of 0.05 m/s scaled
 by the [length unit](library_and_math.md#length-units). Other `BodyDef` fields set the initial
-velocities, damping, `motion_locks`, `is_bullet` and `allow_fast_rotation`. `safety_factor`
+velocities, damping, `fixed_rotation`, `is_bullet` and `allow_fast_rotation`. `safety_factor`
 (default 0.5) sets when continuous collision treats the body as fast: when one step moves it more
 than that share of its smallest extent. The wrapper checks only the definition marker: a zero
 quaternion, a non-finite position, negative damping or a negative safety factor is passed to box3d
@@ -148,7 +148,7 @@ Read-only: `mass()`, `inverse_mass()`, `local_rotational_inertia()`,
 
 ```c3
 body.enable_sleep(false);                              // also wakes it
-body.set_motion_locks({ .angular_x = true, .angular_z = true });
+body.set_fixed_rotation(true);
 b3::body_disable(body);                                // out of the simulation, still valid
 b3::body_enable(body);
 ```
@@ -160,18 +160,17 @@ b3::body_enable(body);
 - `body_disable(body)` removes the body from the simulation and `body_enable(body)` puts it back.
   Both are expensive. A disabled body is still valid, keeps its shapes, and can still be jointed.
   `is_enabled()` reads the state.
-- `set_motion_locks(locks)` takes a `MotionLocks` of six flags, `linear_x` to `angular_z`, and
-  locks the named axes.
+- `set_fixed_rotation(true)` clears angular velocity and prevents rotation. Use a
+  [motion lock joint](joints.md#motion-lock-joint) to constrain selected axes relative to a frame.
 - `set_bullet(true)` gives the body continuous collision against other dynamic bodies (not other
   bullets). Continuous collision against static bodies is on by default for every dynamic body.
-- `set_safety_factor(v)` replaces the definition's `safety_factor`. A negative factor sweeps the
-  body on every step it is not settling into sleep and a NaN never does; neither is refused.
+- `set_safety_factor(v)` accepts finite nonnegative values.
 - `body_allow_fast_rotation(body, true)` lifts the rotation-speed clamp, for bodies that spin
   fast only about a symmetry axis, such as wheels.
 - `enable_contact_recycling(flag)` affects only contacts created after the call.
 - `enable_hit_events(flag)` sets `enable_hit_events` on every shape of the body.
 
-Each setter has a getter: `is_sleep_enabled`, `sleep_threshold`, `motion_locks`, `is_bullet`,
+Each setter has a getter: `is_sleep_enabled`, `sleep_threshold`, `is_fixed_rotation`, `is_bullet`,
 `safety_factor`, `is_fast_rotation_allowed`, `is_contact_recycling_enabled`. Damping and gravity scale are
 `linear_damping()`, `angular_damping()` and `gravity_scale()`, set with `set_linear_damping(v)`,
 `set_angular_damping(v)` and `set_gravity_scale(v)`.

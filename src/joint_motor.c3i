@@ -42,12 +42,7 @@ extern fn JointId create_motor_joint_raw(
 ) @cname("b3CreateMotorJoint") @private;
 
 <*
- Sets the velocity the joint drives body B towards relative to body A, in metres per second along
- the world axes: box3d subtracts it from the bodies' relative velocity, rotating it into no frame
- and projecting it onto no axis, so (1, 0, 0) drives along world x however the local frames are
- turned. The drive acts only while max_velocity_force() is above 0, the whole switch on a type
- with no enable flags. Nothing is asserted or clamped, and the drive's accumulated impulse stands,
- so a joint retargeted mid-run works from the force it was already applying.
+ Finite target velocity in world space, in metres per second.
 *>
 extern fn void MotorJointId.set_linear_velocity(self, Vec3 velocity) @cname("b3MotorJoint_SetLinearVelocity");
 
@@ -59,12 +54,7 @@ extern fn void MotorJointId.set_linear_velocity(self, Vec3 velocity) @cname("b3M
 extern fn Vec3 MotorJointId.linear_velocity(self) @cname("b3MotorJoint_GetLinearVelocity");
 
 <*
- Sets the ceiling in newtons on the force the linear drive may apply — the drive's switch as well
- as its bound, since box3d solves it only while this is above 0. So a ceiling of 0, which is a
- default definition's, drives nothing at all rather than driving weakly, and a negative silences
- it the same way. Dropping a ceiling on a channel that has already worked does not undo the
- impulse it holds: the warm start re-applies it every substep, gated on nothing. Nothing is
- asserted or clamped here, where this joint's two spring ceilings do floor at 0.
+ Finite force ceiling in newtons. Nonpositive values disable the linear drive.
 *>
 extern fn void MotorJointId.set_max_velocity_force(self, float force) @cname("b3MotorJoint_SetMaxVelocityForce");
 
@@ -80,13 +70,7 @@ extern fn void MotorJointId.set_max_velocity_force(self, float force) @cname("b3
 extern fn float MotorJointId.max_velocity_force(self) @cname("b3MotorJoint_GetMaxVelocityForce");
 
 <*
- Sets the angular velocity the joint drives body B towards relative to body A, in radians per
- second about the world axes. box3d subtracts this vector from the difference of the two bodies'
- angular velocities and rotates it into no frame, so a velocity of (1, 0, 0) turns the body about
- world x however the two local frames are turned.
-
- The drive acts only while max_velocity_torque() is above 0. box3d asserts nothing here and clamps
- nothing; the value is stored as handed and the drive's accumulated impulse stands.
+ Finite target angular velocity in world space, in radians per second.
 *>
 extern fn void MotorJointId.set_angular_velocity(self, Vec3 velocity) @cname("b3MotorJoint_SetAngularVelocity");
 
@@ -98,12 +82,7 @@ extern fn void MotorJointId.set_angular_velocity(self, Vec3 velocity) @cname("b3
 extern fn Vec3 MotorJointId.angular_velocity(self) @cname("b3MotorJoint_GetAngularVelocity");
 
 <*
- Sets the ceiling in newton-metres on the torque the angular drive may apply. It is that drive's
- switch as well as its bound, for the reason and with the warm-start consequence
- set_max_velocity_force describes: 0 — what a default definition gives it — turns the angular
- drive off rather than weakening it, and a negative does the same.
-
- box3d asserts nothing here and clamps nothing, so a negative ceiling reads back negative.
+ Finite torque ceiling in newton-metres. Nonpositive values disable the angular drive.
 *>
 extern fn void MotorJointId.set_max_velocity_torque(self, float torque) @cname("b3MotorJoint_SetMaxVelocityTorque");
 
@@ -119,12 +98,8 @@ extern fn void MotorJointId.set_max_velocity_torque(self, float torque) @cname("
 extern fn float MotorJointId.max_velocity_torque(self) @cname("b3MotorJoint_GetMaxVelocityTorque");
 
 <*
- Sets the linear spring's stiffness in hertz. The spring pulls local frame B's origin onto local
- frame A's, and box3d solves it only while this and max_spring_force() are both above 0 — either
- at 0 silences it, both are 0 on a default definition, and a negative silences it as 0 does — so
- this is half a switch and not only a stiffness. Stiffness and damping become solver coefficients
- at the top of each step, so a change lands on the next step, not the one in progress. Nothing is
- asserted or clamped.
+ Linear spring frequency in hertz.
+ Supply a finite value.
 *>
 extern fn void MotorJointId.set_linear_hertz(self, float hertz) @cname("b3MotorJoint_SetLinearHertz");
 
@@ -135,10 +110,8 @@ extern fn void MotorJointId.set_linear_hertz(self, float hertz) @cname("b3MotorJ
 extern fn float MotorJointId.linear_hertz(self) @cname("b3MotorJoint_GetLinearHertz");
 
 <*
- Sets the linear spring's damping ratio, non-dimensional: 1 settles body B on local frame A's
- origin without overshooting it. Unlike the stiffness beside it this decides nothing about whether
- the spring is solved, which follows linear_hertz() and max_spring_force() alone. box3d asserts
- nothing here and clamps nothing.
+ Linear damping ratio. One gives critical damping.
+ Supply a finite value.
 *>
 extern fn void MotorJointId.set_linear_damping_ratio(self, float damping_ratio) @cname("b3MotorJoint_SetLinearDampingRatio");
 
@@ -148,12 +121,7 @@ extern fn void MotorJointId.set_linear_damping_ratio(self, float damping_ratio) 
 extern fn float MotorJointId.linear_damping_ratio(self) @cname("b3MotorJoint_GetLinearDampingRatio");
 
 <*
- Sets the ceiling in newtons on the force the linear spring may apply, and the other half of that
- spring's switch: box3d solves it only while this and linear_hertz() are both above 0, so a
- ceiling of 0 — a default definition's — leaves the spring holding nothing. This one floors at 0
- where the joint's two velocity ceilings store a negative as handed, so only construction can
- leave this joint reporting a negative. Silencing a working spring by dropping the ceiling leaves
- the impulse it holds standing — see set_max_velocity_force.
+ The linear spring force ceiling in newtons. Zero releases the spring.
 *>
 extern fn void MotorJointId.set_max_spring_force(self, float force) @cname("b3MotorJoint_SetMaxSpringForce");
 
@@ -167,11 +135,8 @@ extern fn void MotorJointId.set_max_spring_force(self, float force) @cname("b3Mo
 extern fn float MotorJointId.max_spring_force(self) @cname("b3MotorJoint_GetMaxSpringForce");
 
 <*
- Sets the angular spring's stiffness in hertz. The spring turns local frame B onto local frame A's
- orientation, and box3d solves it only while this and max_spring_torque() are both above 0 — either
- one at 0 silences it, and both are 0 on a joint built from a default definition. A negative
- stiffness silences it the same way 0 does. box3d asserts nothing here and clamps nothing, and a
- change lands on the next step for the reason set_linear_hertz gives.
+ Angular spring frequency in hertz.
+ Supply a finite value.
 *>
 extern fn void MotorJointId.set_angular_hertz(self, float hertz) @cname("b3MotorJoint_SetAngularHertz");
 
@@ -182,10 +147,8 @@ extern fn void MotorJointId.set_angular_hertz(self, float hertz) @cname("b3Motor
 extern fn float MotorJointId.angular_hertz(self) @cname("b3MotorJoint_GetAngularHertz");
 
 <*
- Sets the angular spring's damping ratio, non-dimensional: 1 settles local frame B on local frame
- A's orientation without overshooting it. It decides nothing about whether the spring is solved,
- which follows angular_hertz() and max_spring_torque() alone. box3d asserts nothing here and clamps
- nothing.
+ Angular damping ratio. One gives critical damping.
+ Supply a finite value.
 *>
 extern fn void MotorJointId.set_angular_damping_ratio(self, float damping_ratio) @cname("b3MotorJoint_SetAngularDampingRatio");
 
@@ -195,11 +158,7 @@ extern fn void MotorJointId.set_angular_damping_ratio(self, float damping_ratio)
 extern fn float MotorJointId.angular_damping_ratio(self) @cname("b3MotorJoint_GetAngularDampingRatio");
 
 <*
- Sets the ceiling in newton-metres on the torque the angular spring may apply, and the other half
- of that spring's switch: box3d solves it only while this and angular_hertz() are both above 0, so
- a ceiling of 0 — a default definition's — leaves the spring turning nothing. Like
- max_spring_force it floors at 0, so only construction can leave this joint reporting a negative
- one, and silencing a working spring by dropping the ceiling leaves the impulse it holds standing.
+ The angular spring torque ceiling in newton-metres. Negative values are floored at zero.
 *>
 extern fn void MotorJointId.set_max_spring_torque(self, float torque) @cname("b3MotorJoint_SetMaxSpringTorque");
 

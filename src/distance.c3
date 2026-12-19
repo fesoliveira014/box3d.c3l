@@ -58,10 +58,7 @@ fn Transform? Sweep.transform_at(&self, float time) {
 <*
  Sweeps each proxy along its own sweep and reports where the two first touch, in the sweeps' frame.
 
- The cores close to the greater of one linear slop and the two radii less that slop, so the stop
- lands short of the geometric touch below a total radius of one slop, on it at one, and past above
- — a full slop past from two. A max_fraction outside the interval extrapolates both sweeps or a
- negative fraction, past an assertion this build compiles out.
+ The target core distance is the greater of one linear slop and the sum of the radii.
 
  @return `what the sweep found, under one of the four ToiState outcomes`
  @return? check_shape_proxy!

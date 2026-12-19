@@ -121,6 +121,14 @@ counters for diagnostics.
 - The callback signatures are not optional types. A callback cannot return a fault; record a
   failure in `context` and end the query.
 
+## Static queries during a step
+
+Use `world_overlap_aabb_static`, `world_overlap_shape_static`, `world_cast_ray_static` or
+`world_cast_shape_static` with the corresponding callback query's arguments. Each returns
+`TreeStats?` and visits only static bodies. A missing callback or invalid shape proxy returns
+`INVALID_DEFINITION`. These four queries may run alongside a step. Keep static geometry and the
+world alive and unchanged, avoid creation and destruction, and keep callbacks thread-safe.
+
 ## Collecting casts and overlaps
 
 ```c3

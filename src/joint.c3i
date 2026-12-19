@@ -12,6 +12,8 @@ enum JointType : int {
     WHEEL,
     MOVER,
     POGO,
+    MOTION_LOCK,
+    TIRE,
 }
 
 <*
@@ -151,23 +153,12 @@ extern fn void joint_wake_bodies(JointId joint) @cname("b3Joint_WakeBodies");
 extern fn bool JointId.is_awake(self) @cname("b3Joint_IsAwake");
 
 <*
- The force this joint is applying to hold its constraint, in newtons. box3d branches on the
- joint's own type, so a zero says nothing until read against that type: the joint may be unloaded,
- the channel may be one the type never measures, or one it measures only in some states.
-
- A non-zero can be wrong too — the prismatic and wheel readings are permuted, and the wheel's
- axial term sums a stored suspension limit in metres into the impulse, so it carries a length
- whatever the permutation. Prefer the per-type accessor.
+ Combined reaction in newtons. Use a motor getter to isolate the drive from the other forces.
 *>
 extern fn Vec3 JointId.constraint_force(self) @cname("b3Joint_GetConstraintForce");
 
 <*
- The torque this joint is applying to hold its constraint, in newton-metres. A zero is read
- against the joint's type rather than taken for an idle joint — see constraint_force. A non-zero
- needs care too: some types double-count an axis here, the revolute hinge axis among them, so a
- per-type getter such as RevoluteJointId.motor_torque() is the honest reading where one exists.
- Nor is it a pure getter on a revolute joint, where box3d writes the joint's two perpendicular
- warm-starting axes on the way past.
+ Combined reaction in newton-metres. An opposing limit can cancel the motor torque.
 *>
 extern fn Vec3 JointId.constraint_torque(self) @cname("b3Joint_GetConstraintTorque");
 
@@ -188,13 +179,7 @@ extern fn float JointId.linear_separation(self) @cname("b3Joint_GetLinearSeparat
 extern fn float JointId.angular_separation(self) @cname("b3Joint_GetAngularSeparation");
 
 <*
- Retunes the soft constraint this joint is solved with, which box3d calls an advanced feature. A
- joint built from a default definition carries 60 hertz and a damping ratio of 2. box3d asserts
- both values are finite and non-negative; this package links a release build where that assertion
- is compiled out, and the wrappers do not restore it.
-
- @param hertz : `the stiffness in cycles per second`
- @param damping_ratio : `the non-dimensional damping ratio, one for critical damping`
+ Hertz and damping ratio must be finite and nonnegative.
 *>
 extern fn void JointId.set_constraint_tuning(self, float hertz, float damping_ratio) @cname("b3Joint_SetConstraintTuning");
 
@@ -209,13 +194,7 @@ extern fn void constraint_tuning_raw(
 ) @cname("b3Joint_GetConstraintTuning") @private;
 
 <*
- Sets the force at which this joint starts appearing in WorldId.joint_events(), in newtons.
-
- One check covers both thresholds, armed only while one is below float::max, so a joint keeping
- both defaults is never checked; an armed joint is reported on the steps where its force or its
- torque reaches its own threshold, and a zero threshold reports it every awake step. The compared
- force is a reaction force from the solve, not constraint_force()'s per-type value, and box3d's
- finite non-negative assertion is compiled out here.
+ A finite nonnegative threshold in newtons. Set both thresholds to float::max to skip events.
 *>
 extern fn void JointId.set_force_threshold(self, float threshold) @cname("b3Joint_SetForceThreshold");
 
@@ -226,9 +205,7 @@ extern fn void JointId.set_force_threshold(self, float threshold) @cname("b3Join
 extern fn float JointId.force_threshold(self) @cname("b3Joint_GetForceThreshold");
 
 <*
- Sets the torque at which this joint starts appearing in WorldId.joint_events(), in
- newton-metres. It shares one check with the force threshold, so the arming rule and the
- compiled-out assertion described on set_force_threshold govern this one too.
+ A finite nonnegative threshold in newton-metres. See set_force_threshold.
 *>
 extern fn void JointId.set_torque_threshold(self, float threshold) @cname("b3Joint_SetTorqueThreshold");
 

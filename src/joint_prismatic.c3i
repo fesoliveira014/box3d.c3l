@@ -8,12 +8,8 @@ module b3;
 typedef PrismaticJointId = inline JointId;
 
 <*
- A prismatic joint definition: a slider letting body B move along local frame A's x axis alone,
- with an optional spring, limit and motor. The translation it measures is zero where the two local
- frame origins coincide in world space. Must come from default_prismatic_joint_def(), which zeroes
- what it adds to the base — hertz, damping_ratio and max_motor_force included, not the base's
- float::max — so a default prismatic joint is a bare slider. The two translations are stored as
- written: box3d asserts the pair is ordered, and that assertion is compiled out.
+ A slider along local frame A's x axis. Supply ordered lower and upper translations.
+ Use default_prismatic_joint_def() for a bare slider without spring, limit or motor.
 *>
 struct PrismaticJointDef {
     inline JointDef base;
@@ -86,11 +82,7 @@ extern fn float PrismaticJointId.lower_limit(self) @cname("b3PrismaticJoint_GetL
 extern fn float PrismaticJointId.upper_limit(self) @cname("b3PrismaticJoint_GetUpperLimit");
 
 <*
- Sets the two translations in metres the limit holds the slider between, both asserted finite
- under an assertion this build compiles out. box3d takes the smaller as the lower, so a reversed
- pair is quietly corrected rather than refused, and it stops there — neither end is bounded, where
- the revolute set_limits also clamps. This is where the setter and the constructor part company:
- PrismaticJointDef stores its pair as written. The limit acts only while enable_limit() is on.
+ Finite bounds in metres. The setter orders them. A definition requires ordered bounds.
 *>
 extern fn void PrismaticJointId.set_limits(self, float lower, float upper) @cname("b3PrismaticJoint_SetLimits");
 
@@ -108,10 +100,8 @@ extern fn void PrismaticJointId.enable_spring(self, bool enable_spring) @cname("
 extern fn bool PrismaticJointId.is_spring_enabled(self) @cname("b3PrismaticJoint_IsSpringEnabled");
 
 <*
- Sets the spring's stiffness in hertz. 0 on a joint built from a default definition, which leaves
- an enabled spring pulling on nothing. box3d asserts the value is finite and non-negative; this
- package links a release build where that assertion is compiled out, and the wrappers do not
- restore it.
+ Spring frequency in hertz. Zero disables spring action.
+ Supply a finite nonnegative value.
 *>
 extern fn void PrismaticJointId.set_spring_hertz(self, float hertz) @cname("b3PrismaticJoint_SetSpringHertz");
 
@@ -121,9 +111,8 @@ extern fn void PrismaticJointId.set_spring_hertz(self, float hertz) @cname("b3Pr
 extern fn float PrismaticJointId.spring_hertz(self) @cname("b3PrismaticJoint_GetSpringHertz");
 
 <*
- Sets the spring's damping ratio, non-dimensional: 1 settles the slider on its target without
- overshooting it. box3d asserts the value is finite and non-negative under the same compiled-out
- assertion set_spring_hertz describes.
+ Spring damping ratio. One gives critical damping.
+ Supply a finite nonnegative value.
 *>
 extern fn void PrismaticJointId.set_spring_damping_ratio(self, float damping_ratio) @cname("b3PrismaticJoint_SetSpringDampingRatio");
 
@@ -133,12 +122,8 @@ extern fn void PrismaticJointId.set_spring_damping_ratio(self, float damping_rat
 extern fn float PrismaticJointId.spring_damping_ratio(self) @cname("b3PrismaticJoint_GetSpringDampingRatio");
 
 <*
- Sets the spring's rest translation in metres along local frame A's x axis, the translation the
- spring pulls the slider toward while enable_spring() is on. translation() is not measured against
- it — that is the offset between the two local frame origins and carries no target term, so a
- slider settled on a target of 0.7 reads 0.7. The value is stored as handed, and the limit if it
- is on still holds the slider inside its own pair, so a target outside that pair is pulled toward
- rather than reached. box3d's finiteness assertion is compiled out here.
+ Spring target in metres along the sliding axis.
+ Supply a finite value.
 *>
 extern fn void PrismaticJointId.set_target_translation(self, float target_translation) @cname("b3PrismaticJoint_SetTargetTranslation");
 
@@ -161,11 +146,8 @@ extern fn void PrismaticJointId.enable_motor(self, bool enable_motor) @cname("b3
 extern fn bool PrismaticJointId.is_motor_enabled(self) @cname("b3PrismaticJoint_IsMotorEnabled");
 
 <*
- Sets the speed the motor drives the slider at, in metres per second along local frame A's x
- axis. It is a target the motor pursues only as far as max_motor_force() lets it, not a speed the
- slider is made to hold. box3d asserts the value is finite and nothing further — a negative speed
- drives the slider the other way; this package links a release build where that assertion is
- compiled out, and the wrappers do not restore it.
+ Signed target speed. Negative values reverse the drive.
+ Supply a finite value.
 *>
 extern fn void PrismaticJointId.set_motor_speed(self, float motor_speed) @cname("b3PrismaticJoint_SetMotorSpeed");
 
@@ -176,10 +158,8 @@ extern fn void PrismaticJointId.set_motor_speed(self, float motor_speed) @cname(
 extern fn float PrismaticJointId.motor_speed(self) @cname("b3PrismaticJoint_GetMotorSpeed");
 
 <*
- Sets the largest force the motor may apply, in newtons. 0 on a joint built from a default
- definition, which leaves an enabled motor unable to move anything. box3d asserts the value is
- finite and non-negative; this package links a release build where that assertion is compiled
- out, and the wrappers do not restore it.
+ Motor force ceiling in newtons. Zero disables the drive.
+ Supply a finite nonnegative value.
 *>
 extern fn void PrismaticJointId.set_max_motor_force(self, float force) @cname("b3PrismaticJoint_SetMaxMotorForce");
 
@@ -189,10 +169,6 @@ extern fn void PrismaticJointId.set_max_motor_force(self, float force) @cname("b
 extern fn float PrismaticJointId.max_motor_force(self) @cname("b3PrismaticJoint_GetMaxMotorForce");
 
 <*
- The force the motor applied over the last step, in newtons, bounded by max_motor_force(), and the
- only sound reading on this type. The shared constraint_force() permutes its components
- cyclically, so the transverse reaction comes back along the frame's free x axis, and it adds an
- opposed limit and motor where the solver subtracts them; the shared constraint_torque() is
- rotated twice, so only its magnitude survives.
+ The axial motor force in newtons, excluding the spring and limits.
 *>
 extern fn float PrismaticJointId.motor_force(self) @cname("b3PrismaticJoint_GetMotorForce");

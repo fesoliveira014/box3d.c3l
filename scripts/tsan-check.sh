@@ -27,7 +27,11 @@ for mode in "0 0" "1 0" "0 1" "1 1" "1 1 1"; do
     log="$OUT/tsan_$(echo "$mode" | tr ' ' _).log"
     # Without address randomization: on a kernel with high mmap entropy the sanitizer's runtime
     # aborts at startup with "unexpected memory mapping".
-    TSAN_OPTIONS="halt_on_error=0" setarch "$(uname -m)" -R "$OUT/harness" $mode 2> "$log" || status=1
+    # The positive control must report a race. Judge it by the diagnostic, while still
+    # treating crashes and nonzero exits from any clean run as failures.
+    options="halt_on_error=0"
+    if [ "$mode" = "1 1 1" ]; then options="$options:exitcode=0"; fi
+    TSAN_OPTIONS="$options" setarch "$(uname -m)" -R "$OUT/harness" $mode 2> "$log" || status=1
     warnings="$(grep -c 'WARNING: ThreadSanitizer' "$log" || true)"
     echo "callback, shift, race = $mode: $warnings sanitizer reports"
     if grep -q FATAL "$log"; then echo "ERROR: the sanitizer did not start; see $log" >&2; status=1; fi

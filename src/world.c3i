@@ -24,9 +24,50 @@ alias RestitutionFn = fn float(float restitution_a, ulong user_material_id_a, fl
  its context is dereferenced on every call, so it must outlive the world.
 *>
 alias ContactMaterialFn = fn void(ShapeId shape_id_a, ShapeId shape_id_b, ContactMaterial* material, void* context);
+enum TaskType : int {
+    PAIRS,
+    COLLIDE,
+    TREE_REBUILD,
+    ISLAND_SPLIT,
+    SOLVER,
+    FINALIZE,
+    CONTINUOUS,
+    SENSORS,
+}
+
+extern fn ZString task_type_name(TaskType type) @cname("b3GetTaskTypeName");
+
 alias TaskFn = fn void(void* task_context);
-alias EnqueueTaskFn = fn void*(TaskFn task, void* task_context, void* user_context, ZString task_name);
+alias EnqueueTaskFn = fn void*(TaskFn task, void* task_context, void* user_context, TaskType task_type);
 alias FinishTaskFn = fn void(void* user_task, void* user_context);
+
+struct Task {
+    TaskFn fcn;
+    void* context;
+    TaskType type;
+    bool deferred;
+}
+
+<*
+ Borrowed until the next continuation. An empty batch ends the step.
+*>
+struct TaskBatch {
+    Task* tasks;
+    int count;
+    Task* join_tasks;
+    int join_count;
+}
+
+<*
+ Execute each task once. Join ordinary tasks before continuing.
+*>
+extern fn TaskBatch world_begin_step(WorldId world, float time_step, int sub_step_count) @cname("b3World_BeginStep");
+
+<*
+ Wait for join_tasks from earlier batches too. Never run those tasks twice.
+*>
+extern fn TaskBatch world_continue_step(WorldId world) @cname("b3World_ContinueStep");
+
 <*
  Answers a shape's renderer-side handle, which box3d holds and hands to DrawShapeFcn. A world
  answering this must set destroy_debug_shape too — see DestroyDebugShapeFn for what happens when
@@ -155,8 +196,9 @@ struct Counters {
     int sat_call_count;
     int sat_cache_hit_count;
     int task_count;
+    int enqueue_count;
     int[24] color_counts;
-    int[8] manifold_counts;
+    int[MAX_MANIFOLDS] manifold_counts;
     int awake_contact_count;
     int recycled_contact_count;
     int distance_iterations;
@@ -204,8 +246,7 @@ extern fn bool WorldId.is_warm_starting_enabled(self) @cname("b3World_IsWarmStar
 extern fn void WorldId.enable_speculative(self, bool flag) @cname("b3World_EnableSpeculative");
 
 <*
- How many restitution passes a step runs. A count outside 0 to MAX_RESTITUTION_ITERATIONS is
- clamped into it rather than refused, and a locked world keeps the count it has.
+ Negative counts are ignored. Positive counts are capped at MAX_RESTITUTION_ITERATIONS.
 *>
 extern fn void WorldId.set_restitution_iterations(self, int iterations) @cname("b3World_SetRestitutionIterations");
 extern fn int WorldId.restitution_iterations(self) @cname("b3World_GetRestitutionIterations");

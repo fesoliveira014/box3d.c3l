@@ -8,7 +8,7 @@ fn void the_event_types_match_the_c_layout() @test {
     assert(b3::SensorEndTouchEvent::size == 16);
     assert(b3::ContactBeginTouchEvent::size == 28);
     assert(b3::ContactEndTouchEvent::size == 28);
-    assert(b3::ContactHitEvent::size == 72);
+    assert(b3::ContactHitEvent::size == 120);
     assert(b3::ContactHitEvent::alignment == 8);
     assert(b3::BodyMoveEvent::size == 48);
     assert(b3::BodyMoveEvent::alignment == 8);
@@ -126,6 +126,7 @@ fn void a_sphere_driven_into_the_ground_reports_the_speed_it_arrived_at() @test 
     body_def.gravity_scale = 0.0;
     body_def.position = {0.0, 2.0, 0.0};
     body_def.linear_velocity = {0.0, -30.0, 0.0};
+    body_def.angular_velocity = { 0, 3, 0 };
     b3::BodyId ball = b3::create_body(world, &body_def)!!;
     b3::ShapeDef shape_def = b3::default_shape_def();
     shape_def.density = 1.0;
@@ -147,6 +148,13 @@ fn void a_sphere_driven_into_the_ground_reports_the_speed_it_arrived_at() @test 
         assert(math::abs(hit.normal.y) > 0.99 && math::abs(hit.normal.y) < 1.01, "a head-on vertical impact has a vertical normal");
         assert(math::abs(hit.normal.x) < 0.01 && math::abs(hit.normal.z) < 0.01);
         assert(hit.user_material_id_a == 7 || hit.user_material_id_b == 7, "one side of the hit carries the sphere's material");
+        bool first = hit.user_material_id_a == 7;
+        b3::Vec3 linear = first ? hit.linear_velocity_a : hit.linear_velocity_b;
+        b3::Vec3 spin = first ? hit.angular_velocity_a : hit.angular_velocity_b;
+        assert(linear.y > -30.01 && linear.y < -29.99);
+        assert(spin.y > 2.99 && spin.y < 3.01);
+        assert((first ? hit.linear_velocity_b : hit.linear_velocity_a).y == 0);
+        assert((first ? hit.angular_velocity_b : hit.angular_velocity_a).y == 0);
         saw_hit = true;
         break;
     }

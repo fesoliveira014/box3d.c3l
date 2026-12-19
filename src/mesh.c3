@@ -308,3 +308,29 @@ fn ShapeId? create_height_field_shape(BodyId body, ShapeDef* def, HeightFieldDat
     if (height_field == null) return INVALID_DEFINITION~;
     return create_height_field_shape_raw(body, def, height_field).checked();
 }
+
+<*
+ Borrows the mesh's edge angles. Empty when edge identification was disabled.
+ @param [&in] mesh
+ @return? INVALID_DEFINITION : `mesh is null`
+*>
+fn ichar[]? mesh_edge_angles(MeshData* mesh) {
+    if (mesh == null) return INVALID_DEFINITION~;
+    MeshHeader* header = (MeshHeader*)mesh;
+    if (header.edge_angle_offset == 0) return {};
+    ichar* data = (ichar*)((char*)mesh + header.edge_angle_offset);
+    return data[:3 * header.triangle_count];
+}
+
+<*
+ Borrows the mesh's vertex flags. Empty when edge identification was disabled.
+ @param [&in] mesh
+ @return? INVALID_DEFINITION : `mesh is null`
+*>
+fn MeshVertexFlags[]? mesh_vertex_flags(MeshData* mesh) {
+    if (mesh == null) return INVALID_DEFINITION~;
+    MeshHeader* header = (MeshHeader*)mesh;
+    if (header.vertex_flag_offset == 0) return {};
+    MeshVertexFlags* data = (MeshVertexFlags*)((char*)mesh + header.vertex_flag_offset);
+    return data[:header.vertex_count];
+}

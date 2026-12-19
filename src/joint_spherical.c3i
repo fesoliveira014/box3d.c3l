@@ -58,12 +58,7 @@ extern fn void SphericalJointId.enable_cone_limit(self, bool enable_limit) @cnam
 extern fn bool SphericalJointId.is_cone_limit_enabled(self) @cname("b3SphericalJoint_IsConeLimitEnabled");
 
 <*
- Sets the angle in radians the cone limit holds the two frames' z axes within. box3d stores it as
- handed and clamps nothing, where the constructor clamps SphericalJointDef's cone_angle into [0,
- pi/2], so the two paths reach the solver with different cones. Its assertion that the value is
- finite and within [0, pi/2] is compiled out here, so a negative angle or one past pi/2 reaches
- the solver through this call and no other. The limit acts only while is_cone_limit_enabled() is
- on, and setting it leaves the cone's accumulated impulse standing.
+ The cone half-angle in radians. Values outside [0, pi/2] are ignored.
 *>
 extern fn void SphericalJointId.set_cone_limit(self, float angle_radians) @cname("b3SphericalJoint_SetConeLimit");
 
@@ -111,12 +106,7 @@ extern fn float SphericalJointId.lower_twist_limit(self) @cname("b3SphericalJoin
 extern fn float SphericalJointId.upper_twist_limit(self) @cname("b3SphericalJoint_GetUpperTwistLimit");
 
 <*
- Sets the two angles in radians the twist limit holds the rotation about the frames' z axis
- between. box3d takes the smaller of the pair as the lower and the larger as the upper, so a
- reversed pair is quietly corrected rather than refused, and then clamps both into [-0.99 pi, 0.99
- pi] — the same correction the constructor applies, so a twist limit arrives the same however it
- was asked for. Its finiteness assertion is compiled out here. The limit acts only while
- is_twist_limit_enabled() is on, and setting it leaves the accumulated impulses standing.
+ Finite twist angles in radians. Box3D orders and clamps them to ±0.99 pi.
 *>
 extern fn void SphericalJointId.set_twist_limits(self, float lower_radians, float upper_radians) @cname("b3SphericalJoint_SetTwistLimits");
 
@@ -143,11 +133,8 @@ extern fn void SphericalJointId.enable_spring(self, bool enable_spring) @cname("
 extern fn bool SphericalJointId.is_spring_enabled(self) @cname("b3SphericalJoint_IsSpringEnabled");
 
 <*
- Sets the spring's stiffness in hertz. 0 on a joint built from a default definition, which leaves
- an enabled spring pulling on nothing: box3d's softness for zero hertz has a zero mass scale, so
- the spring computes no impulse at all. box3d asserts the value is finite and non-negative, an
- assertion this release build compiles out and the wrappers do not restore, and it clamps nothing.
- The constructor copies a definition's hertz the same way, so the two paths agree.
+ Spring frequency in hertz. Zero disables spring action.
+ Supply a finite nonnegative value.
 *>
 extern fn void SphericalJointId.set_spring_hertz(self, float hertz) @cname("b3SphericalJoint_SetSpringHertz");
 
@@ -157,9 +144,8 @@ extern fn void SphericalJointId.set_spring_hertz(self, float hertz) @cname("b3Sp
 extern fn float SphericalJointId.spring_hertz(self) @cname("b3SphericalJoint_GetSpringHertz");
 
 <*
- Sets the spring's damping ratio, non-dimensional. 0 on a joint built from a default definition.
- box3d reads it only while spring_hertz() is non-zero, under the same compiled-out assertion
- set_spring_hertz describes, and the constructor copies a definition's ratio the same way.
+ Spring damping ratio. One gives critical damping.
+ Supply a finite nonnegative value.
 *>
 extern fn void SphericalJointId.set_spring_damping_ratio(self, float damping_ratio) @cname("b3SphericalJoint_SetSpringDampingRatio");
 
@@ -169,13 +155,7 @@ extern fn void SphericalJointId.set_spring_damping_ratio(self, float damping_rat
 extern fn float SphericalJointId.spring_damping_ratio(self) @cname("b3SphericalJoint_GetSpringDampingRatio");
 
 <*
- Sets the rotation of local frame B relative to local frame A the spring turns towards while
- is_spring_enabled() is on. The spring is the only thing box3d reads it for: cone_angle() and
- twist_angle() are measured against the frames' current alignment and carry no target term.
-
- box3d stores the quaternion as handed and neither normalises nor corrects it — its validity
- assertion is compiled out here — so a target that is not a unit quaternion is solved against as
- given, through this call and through the constructor alike.
+ The target orientation relative to frame A. Supply a unit quaternion.
 *>
 extern fn void SphericalJointId.set_target_rotation(self, Quat target_rotation) @cname("b3SphericalJoint_SetTargetRotation");
 
@@ -202,40 +182,22 @@ extern fn void SphericalJointId.enable_motor(self, bool enable_motor) @cname("b3
 extern fn bool SphericalJointId.is_motor_enabled(self) @cname("b3SphericalJoint_IsMotorEnabled");
 
 <*
- Sets the angular velocity in radians per second the motor drives body B towards relative to body
- A, about the world axes, asserted finite under an assertion this build compiles out. box3d
- subtracts it from the difference of the two bodies' angular velocities, rotating it into no frame
- and projecting it onto no axis, so (0, 0, 1) turns body B about world z however the local frames
- are turned. A target the motor pursues only as far as max_motor_torque() lets it, leaving the
- motor's accumulated impulse standing.
+ Relative angular velocity in frame A, in radians per second.
 *>
 extern fn void SphericalJointId.set_motor_velocity(self, Vec3 motor_velocity) @cname("b3SphericalJoint_SetMotorVelocity");
 
 <*
- The angular velocity the motor drives body B towards relative to body A, in radians per second
- about the world axes. What was set, not what body B is turning at. Zero on a joint built from a
- default definition.
+ The target angular velocity in frame A, in radians per second.
 *>
 extern fn Vec3 SphericalJointId.motor_velocity(self) @cname("b3SphericalJoint_GetMotorVelocity");
 
 <*
- The torque the motor applied over the last step, in newton-metres about the world axes — a whole
- vector because this motor drives all three rotational degrees of freedom, and max_motor_torque()
- bounds its length rather than any one component.
-
- It is the honest reading of the two. The shared constraint_torque() sums it with the spring's and
- the limits', agreeing while both limits are silent; but the cone's impulse enters that sum with
- its sign reversed, and the twist's along the wrong axis unless the swing angle is 0.
+ The motor contribution in world space, in newton-metres.
 *>
 extern fn Vec3 SphericalJointId.motor_torque(self) @cname("b3SphericalJoint_GetMotorTorque");
 
 <*
- Sets the largest torque in newton-metres the motor may apply, bounding the length of the motor's
- angular impulse rather than any one component. 0 on a default definition, which leaves an enabled
- motor unable to turn anything, and dropping it to 0 on a working motor releases what it held. The
- value is stored as handed and never floored — the finite, non-negative assertion is compiled out
- — and a negative is not read as zero: the rescale reverses the impulse, driving body B away from
- motor_velocity() at the ceiling's magnitude.
+ A finite nonnegative torque ceiling in newton-metres.
 *>
 extern fn void SphericalJointId.set_max_motor_torque(self, float torque) @cname("b3SphericalJoint_SetMaxMotorTorque");
 

@@ -57,6 +57,10 @@ struct ContactHitEvent {
     Pos point;
     Vec3 normal;
     float approach_speed;
+    Vec3 linear_velocity_a;
+    Vec3 angular_velocity_a;
+    Vec3 linear_velocity_b;
+    Vec3 angular_velocity_b;
     ulong user_material_id_a;
     ulong user_material_id_b;
 }

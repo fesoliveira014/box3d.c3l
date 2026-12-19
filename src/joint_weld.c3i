@@ -14,7 +14,7 @@ typedef WeldJointId = inline JointId;
 
  Zero hertz means rigid here rather than "no spring", inverting the reading every other sprung
  type invites — raising linear_hertz off 0 makes the weld sag — and the two channels are tested
- separately. box3d's assertion that all four fields are at or above 0 is compiled out here.
+ separately. Use finite nonnegative frequencies and damping ratios.
 *>
 struct WeldJointDef {
     inline JointDef base;
@@ -37,13 +37,8 @@ extern fn JointId create_weld_joint_raw(
 ) @cname("b3CreateWeldJoint") @private;
 
 <*
- Sets the stiffness in hertz of the spring over the two bodies' relative translation. 0 on a joint
- built from a default definition, where it asks for a rigid channel rather than an absent spring,
- as WeldJointDef describes. Nothing is clamped and the accumulated impulses stand.
-
- box3d's assertion that the value is finite and non-negative is compiled out, and a negative
- splits the solver: prepare tests for exactly 0 and builds a spring from it, while the solve
- engages it only above 0.
+ Linear spring frequency in hertz.
+ Supply a finite nonnegative value.
 *>
 extern fn void WeldJointId.set_linear_hertz(self, float hertz) @cname("b3WeldJoint_SetLinearHertz");
 
@@ -54,11 +49,8 @@ extern fn void WeldJointId.set_linear_hertz(self, float hertz) @cname("b3WeldJoi
 extern fn float WeldJointId.linear_hertz(self) @cname("b3WeldJoint_GetLinearHertz");
 
 <*
- Sets the damping ratio of the spring over the two bodies' relative translation, non-dimensional.
- box3d reads it only while linear_hertz() is away from 0, the channel otherwise being solved with
- the joint's own constraint tuning, which carries a damping ratio of its own. Asserted finite and
- at or above 0 under the same compiled-out assertion set_linear_hertz describes, and stored as
- handed.
+ Linear damping ratio. One gives critical damping.
+ Supply a finite nonnegative value.
 *>
 extern fn void WeldJointId.set_linear_damping_ratio(self, float damping_ratio) @cname("b3WeldJoint_SetLinearDampingRatio");
 
@@ -71,8 +63,7 @@ extern fn float WeldJointId.linear_damping_ratio(self) @cname("b3WeldJoint_GetLi
 <*
  Sets the stiffness in hertz of the spring over the two bodies' relative rotation. This is the
  joint's other channel and box3d tests the two separately, so the rotation may be rigid at 0 while
- the translation is soft, or the other way about. Everything set_linear_hertz describes holds here
- too, the disagreement over a negative value included.
+ the translation is soft, or the other way about. Use a finite nonnegative frequency.
 *>
 extern fn void WeldJointId.set_angular_hertz(self, float hertz) @cname("b3WeldJoint_SetAngularHertz");
 

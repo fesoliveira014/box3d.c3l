@@ -10,11 +10,21 @@ module b3;
 *>
 typedef Triangle = Vec3[3];
 
-<*
- Which feature of a triangle produced a manifold. Written only by the collide entry points that
- take a triangle, and private with the LocalManifold field that holds it.
-*>
-enum TriangleFeature : int @private {
+const int MAX_MANIFOLDS = 8;
+
+bitstruct Hull2DFlags : uint {
+    bool keep_collinear : 0;
+    bool exact_merge : 1;
+    bool index_order : 2;
+}
+
+bitstruct MeshContactFlags : char {
+    bool hull_face : 0;
+    bool snapped : 1;
+    bool deep : 2;
+}
+
+enum TriangleFeature : int {
     NONE,
     TRIANGLE_FACE,
     HULL_FACE,
@@ -80,7 +90,7 @@ struct Point2D {
  wrappers in src/collide.c3 take slices, and because the hull writes its output past the count it
  is handed.
 *>
-extern fn int hull_2d_raw(Point2D* pts, int count, Point2D* hull) @cname("b3Hull2D") @private;
+extern fn int hull_2d_raw(Point2D* pts, int count, Point2D* hull, int flags) @cname("b3Hull2D") @private;
 extern fn int simplify_hull_2d_raw(Point2D* hull, int count, int target) @cname("b3SimplifyHull2D") @private;
 
 <*
@@ -95,6 +105,8 @@ struct LocalManifoldPoint {
     float separation;
     FeaturePair pair;
     int triangle_index;
+    char triangle_feature;
+    MeshContactFlags mesh_flags;
 }
 
 <*
@@ -109,12 +121,7 @@ struct LocalManifold @private {
     LocalManifoldPoint* points;
     int point_count;
     int triangle_index;
-    int i1;
-    int i2;
-    int i3;
-    float squared_distance;
     TriangleFeature feature;
-    int triangle_flags;
 }
 
 <*
@@ -211,7 +218,6 @@ extern fn void collide_triangle_and_hull_raw(
   Vec3 v1,
   Vec3 v2,
   Vec3 v3,
-  int triangle_flags,
   HullData* hull_b,
   SatCache* cache,
   bool enable_speculative,
@@ -223,3 +229,23 @@ extern fn void collide_triangle_and_sphere_raw(
   Vec3* triangle_a,
   Sphere* sphere_b,
 ) @cname("b3CollideTriangleAndSphere") @private;
+
+extern fn int collide_mesh_and_hull_raw(
+  Manifold* manifolds,
+  int capacity,
+  Mesh* mesh,
+  HullData* hull,
+  Transform transform_b_to_a,
+  bool enable_speculative,
+  bool handle_ghosts,
+) @cname("b3CollideMeshAndHull") @private;
+
+extern fn int collide_mesh_and_sphere_raw(
+  Manifold* manifolds,
+  int capacity,
+  Mesh* mesh,
+  Sphere* sphere,
+  Transform transform_b_to_a,
+  bool enable_speculative,
+  bool handle_ghosts,
+) @cname("b3CollideMeshAndSphere") @private;

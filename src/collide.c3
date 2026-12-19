@@ -237,9 +237,6 @@ fn CollisionManifoldView? collide_triangle_and_hull(Triangle* triangle,
       v1: vertices[0],
       v2: vertices[1],
       v3: vertices[2],
-      // box3d discards this today, and the cull it once fed is `edgeFlags & flags`, so zero is
-      // the value that stays inert if the line is ever restored.
-      triangle_flags: 0,
       hull_b: hull,
       cache: &warm_start,
       enable_speculative: enable_speculative,
@@ -269,9 +266,14 @@ fn LocalManifoldPoint[] CollisionManifold.contact_points(&self) {
  @return `the prefix of hull holding the hull`
  @return? BUFFER_TOO_SMALL : `hull is shorter than twice points`
 *>
-fn Point2D[]? hull_2d(Point2D[] points, Point2D[] hull) {
+fn Point2D[]? hull_2d(Point2D[] points, Point2D[] hull, Hull2DFlags flags = {}) {
     if (hull.len < points.len * 2) return BUFFER_TOO_SMALL~;
-    int count = hull_2d_raw(points.ptr, (int)points.len, hull.ptr);
+    int count = hull_2d_raw(
+        pts: points.ptr,
+        count: (int)points.len,
+        hull: hull.ptr,
+        flags: (int)(uint)flags,
+    );
     return hull[:count];
 }
 
@@ -287,4 +289,58 @@ fn Point2D[]? hull_2d(Point2D[] points, Point2D[] hull) {
 fn Point2D[] simplify_hull_2d(Point2D[] hull, int target) {
     int count = simplify_hull_2d_raw(hull.ptr, (int)hull.len, target);
     return hull[:count];
+}
+
+<*
+ Returns the filled prefix of buffer, up to MAX_MANIFOLDS, in mesh space.
+ @param [&in] mesh
+ @param [&in] hull
+ @return? INVALID_DEFINITION : `missing mesh data or hull`
+*>
+fn Manifold[]? collide_mesh_and_hull(
+  Mesh* mesh,
+  HullData* hull,
+  Transform transform_b_to_a,
+  bool enable_speculative,
+  bool handle_ghosts,
+  Manifold[] buffer,
+) {
+    if (mesh == null || mesh.data == null || hull == null) return INVALID_DEFINITION~;
+    int count = collide_mesh_and_hull_raw(
+        manifolds: buffer.ptr,
+        capacity: buffer.len > MAX_MANIFOLDS ? MAX_MANIFOLDS : (int)buffer.len,
+        mesh: mesh,
+        hull: hull,
+        transform_b_to_a: transform_b_to_a,
+        enable_speculative: enable_speculative,
+        handle_ghosts: handle_ghosts,
+    );
+    return buffer[:count];
+}
+
+<*
+ Returns the filled prefix of buffer, up to MAX_MANIFOLDS, in mesh space.
+ @param [&in] mesh
+ @param [&in] sphere
+ @return? INVALID_DEFINITION : `missing mesh data or sphere`
+*>
+fn Manifold[]? collide_mesh_and_sphere(
+  Mesh* mesh,
+  Sphere* sphere,
+  Transform transform_b_to_a,
+  bool enable_speculative,
+  bool handle_ghosts,
+  Manifold[] buffer,
+) {
+    if (mesh == null || mesh.data == null || sphere == null) return INVALID_DEFINITION~;
+    int count = collide_mesh_and_sphere_raw(
+        manifolds: buffer.ptr,
+        capacity: buffer.len > MAX_MANIFOLDS ? MAX_MANIFOLDS : (int)buffer.len,
+        mesh: mesh,
+        sphere: sphere,
+        transform_b_to_a: transform_b_to_a,
+        enable_speculative: enable_speculative,
+        handle_ghosts: handle_ghosts,
+    );
+    return buffer[:count];
 }

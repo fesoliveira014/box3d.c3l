@@ -21,3 +21,7 @@ fn WorldId? create_world(WorldDef* def) {
     if (world.is_null()) return WORLD_LIMIT_REACHED~;
     return world;
 }
+
+fn Task[] TaskBatch.pending(self) => self.tasks[:self.count];
+
+fn Task[] TaskBatch.joins(self) => self.join_tasks[:self.join_count];

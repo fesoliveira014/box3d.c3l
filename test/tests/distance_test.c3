@@ -854,14 +854,9 @@ fn void a_swept_pair_reports_the_time_at_which_it_first_touches() @test {
 
     assert(swept.meeting.answered && swept.meeting.state == b3::ToiState.HIT,
         "a pair that reaches the other inside the interval reports a hit");
-    assert(swept.meeting.fraction > touch + 0.5f * slop_of_travel
-        && swept.meeting.fraction < touch + 2.0f * slop_of_travel,
-        "five sixths of the way along, a linear slop of travel past where the surfaces meet");
-
-    assert(math::abs(swept.meeting.distance - (1.0f - a_linear_slop())) < 0.25f * a_linear_slop(),
-        "the cores having closed to the two radii less a slop, which is where box3d stops them");
-    assert(math::abs(swept.meeting.point.x - (0.5f - 0.5f * a_linear_slop())) < 0.25f * a_linear_slop(),
-        "the point averaging two surface points that have crossed by that slop");
+    assert(math::abs(swept.meeting.fraction - touch) < 0.25f * slop_of_travel);
+    assert(math::abs(swept.meeting.distance - 1.0f) < 0.25f * a_linear_slop());
+    assert(math::abs(swept.meeting.point.x - 0.5f) < 0.25f * a_linear_slop());
     assert(math::abs(swept.meeting.normal.x - 1.0f) < 0.0001
         && math::abs(the_length_of(swept.meeting.normal) - 1.0f) < 0.0001,
         "under a unit normal running from A towards B");
@@ -869,7 +864,7 @@ fn void a_swept_pair_reports_the_time_at_which_it_first_touches() @test {
     assert(swept.uneven.state == b3::ToiState.HIT
         && math::abs(swept.uneven.fraction - swept.meeting.fraction) < 0.0000001,
         "the same total radius split unevenly meets at the very same fraction");
-    assert(math::abs(swept.uneven.point.x - (0.25f - 0.5f * a_linear_slop())) < 0.25f * a_linear_slop(),
+    assert(math::abs(swept.uneven.point.x - 0.25f) < 0.25f * a_linear_slop(),
         "with the point moved onto A's own surface, which that split alone places");
 }
 

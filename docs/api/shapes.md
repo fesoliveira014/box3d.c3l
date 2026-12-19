@@ -581,9 +581,15 @@ and returns world-space points.
 Filtering: `shape.filter()` and `shape.set_filter(filter, invoke_contacts)`.
 `invoke_contacts = true` recomputes all of the shape's contacts on the next step, which is costly.
 
-Wind: `b3::shape_apply_wind(shape, wind, drag, lift, max_speed, wake)` applies aerodynamic
-force to a sphere, capsule or hull on a dynamic body. Any other shape type or body type is
-silently ignored, as is a sleeping body when `wake` is false.
+Use `b3::shape_apply_wind(shape, wind, drag, lift, wake)` for aerodynamic force. For water, call
+`b3::shape_apply_buoyancy(shape, water_normal, water_position, density, water_velocity, linear_drag, angular_drag, wake)`.
+Give a unit normal pointing out of the water, a world point on the surface, a current velocity and
+nonnegative drag coefficients in inverse seconds. Both calls act on spheres, capsules and hulls
+after a nonzero step. Box3D limits the force internally.
+
+`mesh_edge_angles(data)!` borrows three signed angle codes per triangle. `BOUNDARY_EDGE_ANGLE`
+marks an open edge. `mesh_vertex_flags(data)!` borrows the `flat` and `concave` bits for each
+vertex. Both slices are empty without edge identification and expire with the mesh.
 
 `b3::destroy_shape(shape, update_body_mass)` removes the shape. Pass `false` when destroying
 several shapes of one body and call `b3::body_apply_mass_from_shapes` once afterwards.

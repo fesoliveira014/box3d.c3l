@@ -1,0 +1,33 @@
+module b3;
+
+typedef MotionLockJointId = inline JointId;
+
+<*
+ lock_angular_x_y leaves only rotation about the z axis of frame A.
+*>
+struct MotionLockJointDef {
+    inline JointDef base;
+    bool lock_linear_x;
+    bool lock_linear_y;
+    bool lock_linear_z;
+    bool lock_angular_x_y;
+}
+
+extern fn MotionLockJointDef default_motion_lock_joint_def() @cname("b3DefaultMotionLockJointDef");
+
+extern fn JointId create_motion_lock_joint_raw(
+  WorldId world,
+  MotionLockJointDef* def,
+) @cname("b3CreateMotionLockJoint") @private;
+
+extern fn void enable_linear_lock_raw(
+  JointId joint,
+  int axis,
+  bool flag,
+) @cname("b3MotionLockJoint_EnableLinearLock") @private;
+extern fn bool is_linear_lock_enabled_raw(
+  JointId joint,
+  int axis,
+) @cname("b3MotionLockJoint_IsLinearLockEnabled") @private;
+extern fn void MotionLockJointId.enable_angular_lock(self, bool flag) @cname("b3MotionLockJoint_EnableAngularLock");
+extern fn bool MotionLockJointId.is_angular_lock_enabled(self) @cname("b3MotionLockJoint_IsAngularLockEnabled");

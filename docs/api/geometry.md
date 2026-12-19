@@ -42,6 +42,13 @@ returns the contact in A's frame with the normal pointing from A towards B.
 | `b3::collide_triangle_and_capsule` | triangle, capsule | `CollisionManifold?` |
 | `b3::collide_triangle_and_hull` | triangle, hull | `CollisionManifoldView?` over a caller buffer |
 
+For a triangle mesh use `collide_mesh_and_sphere` or `collide_mesh_and_hull`. Pass the mesh,
+the convex geometry, its transform into mesh space, `enable_speculative`, `handle_ghosts` and
+a `Manifold[]` buffer. The returned slice borrows the filled prefix, capped at `MAX_MANIFOLDS`.
+An empty slice means no contacts were written. Missing geometry returns `INVALID_DEFINITION`.
+Each mesh point records `triangle_index`, a `triangle_feature` byte from `TriangleFeature` and
+`mesh_flags` with `hull_face`, `snapped` and `deep` bits.
+
 A `CollisionManifold` owns its points: `normal`, `point_count` and up to `MAX_MANIFOLD_POINTS`
 `LocalManifoldPoint` entries. `contact_points()` returns the valid prefix as a slice that borrows
 the manifold, so store the manifold in a variable before taking the slice. A pair that does not
@@ -126,6 +133,10 @@ b3::Point2D[] square = b3::simplify_hull_2d(hull, 4);
 
 These are the two steps box3d uses to reduce a contact manifold, exposed for testing. A `Point2D`
 carries a 2D point, its contact's `separation` and its `original_index`.
+
+The optional third argument to `hull_2d` is a `Hull2DFlags` value. Set `keep_collinear` to
+retain points along straight edges, `exact_merge` to merge only identical positions, and
+`index_order` to sort by `original_index`. Leave `index_order` off for simplification.
 
 `b3::hull_2d` writes the convex hull of `points` into `buffer` and returns the filled prefix:
 counter-clockwise from the lowest leftmost point, with points on an edge dropped. It sorts and
@@ -238,8 +249,8 @@ interval. The rotation is a normalised lerp, not a slerp. A `t` outside 0 to 1 r
 | `FAILED` | the solver gave up | the last time it reached |
 | `UNKNOWN` | never returned | |
 
-The stop follows the same slop band as `shape_cast`: the example above reports 0.4005 where the
-geometric touch is at 0.4. `used_fallback` is always false from a direct call; box3d sets it only
+The target core distance is the larger of one linear slop and the sum of the radii.
+The example above reports a fraction of 0.4. `used_fallback` is always false from a direct call; box3d sets it only
 inside its own continuous solver. `distance_iterations`, `push_back_iterations` and
 `root_iterations` are diagnostics. An invalid proxy or a `max_fraction` outside 0 to 1 returns
 `INVALID_DEFINITION`.

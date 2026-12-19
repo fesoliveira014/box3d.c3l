@@ -28,10 +28,10 @@ Without a callback, and without an invalidation, the narrow phase is
 unchanged.
 
 diff --git a/include/box3d/box3d.h b/include/box3d/box3d.h
-index 2549116..a869102 100644
+index 0dd6be5..05fc630 100644
 --- a/include/box3d/box3d.h
 +++ b/include/box3d/box3d.h
-@@ -193,6 +193,19 @@ B3_API void b3World_SetCustomFilterCallback( b3WorldId worldId, b3CustomFilterFc
+@@ -215,6 +215,19 @@ B3_API void b3World_SetCustomFilterCallback( b3WorldId worldId, b3CustomFilterFc
  /// Register the pre-solve callback. This is optional.
  B3_API void b3World_SetPreSolveCallback( b3WorldId worldId, b3PreSolveFcn* fcn, void* context );
  
@@ -51,7 +51,7 @@ index 2549116..a869102 100644
  /// Move the world origin to newOrigin in one pass: every body position, shape bounding box,
  /// broad-phase proxy and cached contact query box becomes relative to newOrigin, so
  /// position -= newOrigin. Joints, contact manifolds and warm starting impulses are relative to
-@@ -1037,6 +1050,11 @@ B3_API void b3Shape_EnablePreSolveEvents( b3ShapeId shapeId, bool flag );
+@@ -1040,6 +1053,11 @@ B3_API void b3Shape_EnablePreSolveEvents( b3ShapeId shapeId, bool flag );
  /// Returns true if pre-solve events are enabled
  B3_API bool b3Shape_ArePreSolveEventsEnabled( b3ShapeId shapeId );
  
@@ -64,12 +64,12 @@ index 2549116..a869102 100644
  /// @see b3WorldDef.hitEventThreshold
  B3_API void b3Shape_EnableHitEvents( b3ShapeId shapeId, bool flag );
 diff --git a/include/box3d/types.h b/include/box3d/types.h
-index 11678e5..5e27bb6 100644
+index 70dc13d..f8fee1d 100644
 --- a/include/box3d/types.h
 +++ b/include/box3d/types.h
-@@ -96,6 +96,48 @@ typedef bool b3CustomFilterFcn( b3ShapeId shapeIdA, b3ShapeId shapeIdB, void* co
- typedef bool b3PreSolveFcn( b3ShapeId shapeIdA, b3ShapeId shapeIdB, b3Pos point, b3Vec3 normal,
- 							void* context );
+@@ -151,6 +151,48 @@ typedef bool b3CustomFilterFcn( b3ShapeId shapeIdA, b3ShapeId shapeIdB, void* co
+ /// @ingroup world
+ typedef bool b3PreSolveFcn( b3ShapeId shapeIdA, b3ShapeId shapeIdB, b3Pos point, b3Vec3 normal, void* context );
  
 +/// The material inputs the contact solver reads for one contact.
 +/// @see b3ContactMaterialFcn
@@ -117,10 +117,10 @@ index 11678e5..5e27bb6 100644
  /// Called for each shape found in the query.
  /// @see b3World_OverlapAABB
 diff --git a/src/contact.c b/src/contact.c
-index d200301..67b62f1 100644
+index c0c8247..8cb13db 100644
 --- a/src/contact.c
 +++ b/src/contact.c
-@@ -731,6 +731,45 @@ static bool b3UpdateConvexContact( b3World* world, int workerIndex, b3Contact* c
+@@ -803,6 +803,45 @@ static bool b3UpdateConvexContact( b3World* world, int workerIndex, b3Contact* c
  	return true;
  }
  
@@ -165,8 +165,8 @@ index d200301..67b62f1 100644
 +
  // Update the contact manifold and touching status.
  // Note: do not assume the shape AABBs are overlapping or are valid.
- bool b3UpdateContact( b3World* world, int workerIndex, b3Contact* contact, b3Shape* shapeA, b3Vec3 localCenterA,
-@@ -879,6 +918,11 @@ bool b3UpdateContact( b3World* world, int workerIndex, b3Contact* contact, b3Sha
+ // The transforms and the arena are passed by pointer through the narrow phase. Passing these 24-28 byte structs by
+@@ -959,6 +998,11 @@ bool b3UpdateContact( b3World* world, int workerIndex, b3Contact* contact, b3Sha
  			}
  		}
  
@@ -179,10 +179,10 @@ index d200301..67b62f1 100644
  	}
  	else
 diff --git a/src/physics_world.c b/src/physics_world.c
-index 0a77e19..c71b675 100644
+index 9bc5620..7323bb8 100644
 --- a/src/physics_world.c
 +++ b/src/physics_world.c
-@@ -3436,6 +3436,47 @@ void b3World_SetPreSolveCallback( b3WorldId worldId, b3PreSolveFcn* fcn, void* c
+@@ -3953,6 +3953,47 @@ void b3World_SetPreSolveCallback( b3WorldId worldId, b3PreSolveFcn* fcn, void* c
  	world->preSolveContext = context;
  }
  
@@ -229,12 +229,12 @@ index 0a77e19..c71b675 100644
 +
  void b3World_SetGravity( b3WorldId worldId, b3Vec3 gravity )
  {
- 	b3World* world = b3GetWorldFromId( worldId );
+ 	B3_CHECK_INPUT( b3IsValidVec3( gravity ) );
 diff --git a/src/physics_world.h b/src/physics_world.h
-index 1436ee4..5e74976 100644
+index 9e46dcf..5305854 100644
 --- a/src/physics_world.h
 +++ b/src/physics_world.h
-@@ -259,6 +259,9 @@ typedef struct b3World
+@@ -261,6 +261,9 @@ typedef struct b3World
  	b3PreSolveFcn* preSolveFcn;
  	void* preSolveContext;
  
@@ -245,10 +245,10 @@ index 1436ee4..5e74976 100644
  	void* customFilterContext;
  
 diff --git a/src/recording.h b/src/recording.h
-index 6578027..805f859 100644
+index 62d0ddc..0f53151 100644
 --- a/src/recording.h
 +++ b/src/recording.h
-@@ -56,9 +56,10 @@ typedef struct b3World b3World;
+@@ -54,9 +54,10 @@ typedef struct b3World b3World;
  
  // Written to the header's reserved2 by a build that carries local ops (0x78-0x7F). The minor
  // version stays upstream's, so it never claims a number upstream assigns to its own ops; a reader
@@ -263,7 +263,7 @@ index 6578027..805f859 100644
  // File header, fixed 48 bytes. Contains the registry locator so the player
  // can load geometry before replaying any ops.
 diff --git a/src/recording_ops.inl b/src/recording_ops.inl
-index e38a450..0dcd13f 100644
+index 9756f81..bcbbe07 100644
 --- a/src/recording_ops.inl
 +++ b/src/recording_ops.inl
 @@ -49,6 +49,10 @@ B3_REC_OP( 0x70, WorldSetIsotropicInertiaTolerance, RET_NONE, ARG( WORLDID, worl
@@ -278,10 +278,10 @@ index e38a450..0dcd13f 100644
  B3_REC_OP( 0x10, CreateBody, RET_BODYID, ARG( WORLDID, world ) ARG( BODYDEF, def ) )
  B3_REC_OP( 0x11, DestroyBody, RET_NONE, ARG( BODYID, body ) )
 diff --git a/src/replay.c b/src/replay.c
-index 154d4c0..2c1b98d 100644
+index ef24efd..a22b67c 100644
 --- a/src/replay.c
 +++ b/src/replay.c
-@@ -841,6 +841,19 @@ static void b3RecDispatch_WorldShiftOrigin( const b3RecArgs_WorldShiftOrigin* a,
+@@ -868,6 +868,19 @@ static void b3RecDispatch_WorldShiftOrigin( const b3RecArgs_WorldShiftOrigin* a,
  	b3World_ShiftOrigin( rdr->replayWorldId, a->newOrigin );
  }
  
@@ -302,10 +302,10 @@ index 154d4c0..2c1b98d 100644
  {
  	b3BodyId recId = b3RecR_BODYID( rdr );
 diff --git a/src/shape.c b/src/shape.c
-index 7b21700..4845f7a 100644
+index 36be48a..bb31ab1 100644
 --- a/src/shape.c
 +++ b/src/shape.c
-@@ -1492,6 +1492,34 @@ void b3Shape_EnablePreSolveEvents( b3ShapeId shapeId, bool flag )
+@@ -1513,6 +1513,34 @@ void b3Shape_EnablePreSolveEvents( b3ShapeId shapeId, bool flag )
  	shape->flags = flag ? shape->flags | b3_enablePreSolveEvents : shape->flags & ~b3_enablePreSolveEvents;
  }
  

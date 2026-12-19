@@ -14,10 +14,10 @@ contact does grow by two 64-bit fields); setting
 the callback already makes every contact update once.
 
 diff --git a/include/box3d/types.h b/include/box3d/types.h
-index 5e27bb6..7110b91 100644
+index f8fee1d..23feb55 100644
 --- a/include/box3d/types.h
 +++ b/include/box3d/types.h
-@@ -114,6 +114,13 @@ typedef struct b3ContactMaterial
+@@ -169,6 +169,13 @@ typedef struct b3ContactMaterial
  	/// tangential part of the velocity of body B relative to body A at the contact toward this.
  	/// The mixed value is the surface velocity of shape A minus that of shape B.
  	b3Vec3 tangentVelocity;
@@ -31,7 +31,7 @@ index 5e27bb6..7110b91 100644
  } b3ContactMaterial;
  
  /// Prototype for a contact material callback.
-@@ -129,6 +136,10 @@ typedef struct b3ContactMaterial
+@@ -184,6 +191,10 @@ typedef struct b3ContactMaterial
  ///   call b3World_InvalidateContactMaterials or b3Shape_InvalidateContactMaterials
  /// - there is no child index or triangle: on a multi-material mesh, height field or compound the
  ///   material holds the contact's averaged mix
@@ -43,10 +43,10 @@ index 5e27bb6..7110b91 100644
  ///   tangent velocity, is ignored and the mixed value is kept
  /// - the callback is not recorded, like the pre-solve callback, so a replay of a world that uses
 diff --git a/src/contact.c b/src/contact.c
-index 67b62f1..1d2361f 100644
+index 8cb13db..de44bd4 100644
 --- a/src/contact.c
 +++ b/src/contact.c
-@@ -652,6 +652,13 @@ static bool b3UpdateConvexContact( b3World* world, int workerIndex, b3Contact* c
+@@ -725,6 +725,13 @@ static bool b3UpdateConvexContact( b3World* world, int workerIndex, b3Contact* c
  	contact->restitution = world->restitutionCallback( materialA->restitution, materialA->userMaterialId, materialB->restitution,
  													   materialB->userMaterialId );
  
@@ -60,7 +60,7 @@ index 67b62f1..1d2361f 100644
  	if ( materialA->rollingResistance > 0.0f || materialB->rollingResistance > 0.0f )
  	{
  		b3ShapeType typeA = shapeA->type;
-@@ -743,6 +750,8 @@ static void b3ApplyContactMaterial( b3World* world, b3Contact* contact, const b3
+@@ -815,6 +822,8 @@ static void b3ApplyContactMaterial( b3World* world, b3Contact* contact, const b3
  		.restitution = contact->restitution,
  		.rollingResistance = contact->rollingResistance,
  		.tangentVelocity = contact->tangentVelocity,
@@ -70,10 +70,10 @@ index 67b62f1..1d2361f 100644
  
  	// this call assumes thread safety
 diff --git a/src/contact.h b/src/contact.h
-index c4388b3..57bb433 100644
+index e3567af..cb2999d 100644
 --- a/src/contact.h
 +++ b/src/contact.h
-@@ -159,6 +159,11 @@ typedef struct b3Contact
+@@ -166,6 +166,11 @@ typedef struct b3Contact
  	// This is monotonically advanced when a contact is allocated in this slot
  	// Used to check for invalid b3ContactId
  	uint32_t generation;
@@ -86,10 +86,10 @@ index c4388b3..57bb433 100644
  
  typedef struct b3ContactSpec
 diff --git a/src/mesh_contact.c b/src/mesh_contact.c
-index 2b03577..25cbc8c 100644
+index 5b93fa8..d57b08e 100644
 --- a/src/mesh_contact.c
 +++ b/src/mesh_contact.c
-@@ -1319,6 +1319,14 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
+@@ -2046,6 +2046,14 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
  		float restitution = 0.0f;
  		float sampleCount = 0.0f;
  
@@ -104,7 +104,7 @@ index 2b03577..25cbc8c 100644
  		const uint8_t* materialIndices;
  		if ( shapeA->type == b3_meshShape )
  		{
-@@ -1353,6 +1361,11 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
+@@ -2080,6 +2088,11 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
  
  				materialIndex = b3ClampInt( materialIndex, 0, shapeA->materialCount - 1 );
  				b3SurfaceMaterial material = materialsA[materialIndex];
@@ -115,8 +115,8 @@ index 2b03577..25cbc8c 100644
 +
  				friction += world->frictionCallback( material.friction, material.userMaterialId, materialB->friction,
  													 materialB->userMaterialId );
- 				restitution += world->restitutionCallback( material.restitution, material.userMaterialId, materialB->restitution,
-@@ -1372,6 +1385,22 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
+ 				restitution += world->restitutionCallback( material.restitution, material.userMaterialId,
+@@ -2099,6 +2112,22 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
  			tangentVelocityA = b3MulSV( invCount, tangentVelocityA );
  		}
  
@@ -139,7 +139,7 @@ index 2b03577..25cbc8c 100644
  		B3_ASSERT( b3IsValidFloat( contact->friction ) && contact->friction >= 0.0f );
  		B3_ASSERT( b3IsValidFloat( contact->restitution ) && contact->restitution >= 0.0f );
  	}
-@@ -1383,6 +1412,12 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
+@@ -2110,6 +2139,12 @@ bool b3ComputeMeshManifolds( b3World* world, int workerIndex, b3Contact* contact
  		contact->restitution = world->restitutionCallback( materialsA[0].restitution, materialsA[0].userMaterialId,
  														   materialB->restitution, materialB->userMaterialId );
  		tangentVelocityA = materialsA[0].tangentVelocity;

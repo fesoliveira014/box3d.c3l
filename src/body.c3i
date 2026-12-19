@@ -6,15 +6,6 @@ enum BodyType : int {
     DYNAMIC,
 }
 
-struct MotionLocks {
-    bool linear_x;
-    bool linear_y;
-    bool linear_z;
-    bool angular_x;
-    bool angular_y;
-    bool angular_z;
-}
-
 struct MassData {
     float mass;
     Vec3 center;
@@ -37,7 +28,7 @@ struct BodyDef {
     float safety_factor;
     ZString name;
     void* user_data;
-    MotionLocks motion_locks;
+    bool fixed_rotation;
     bool enable_sleep;
     bool is_awake;
     bool is_bullet;
@@ -121,10 +112,7 @@ extern fn Vec3 BodyId.max_extent(self) @cname("b3Body_GetMaxExtent");
 extern fn Vec3 BodyId.max_extent_origin(self) @cname("b3Body_GetMaxExtentOrigin");
 
 <*
- A dynamic body moving further in one step than this times min_extent() is swept by continuous
- collision. box3d asserts a finite, non-negative factor and this build compiles that out: a
- negative one sweeps every step the body is not settling into sleep, a NaN none. A locked world
- keeps the factor it has.
+ The sweep safety factor must be finite and nonnegative.
 *>
 extern fn void BodyId.set_safety_factor(self, float safety_factor) @cname("b3Body_SetSafetyFactor");
 extern fn float BodyId.safety_factor(self) @cname("b3Body_GetSafetyFactor");
@@ -139,8 +127,11 @@ extern fn void BodyId.enable_sleep(self, bool enable_sleep) @cname("b3Body_Enabl
 extern fn bool BodyId.is_sleep_enabled(self) @cname("b3Body_IsSleepEnabled");
 extern fn void BodyId.set_sleep_threshold(self, float sleep_threshold) @cname("b3Body_SetSleepThreshold");
 extern fn float BodyId.sleep_threshold(self) @cname("b3Body_GetSleepThreshold");
-extern fn void BodyId.set_motion_locks(self, MotionLocks locks) @cname("b3Body_SetMotionLocks");
-extern fn MotionLocks BodyId.motion_locks(self) @cname("b3Body_GetMotionLocks");
+<*
+ Enabling fixed rotation clears angular velocity.
+*>
+extern fn void BodyId.set_fixed_rotation(self, bool flag) @cname("b3Body_SetFixedRotation");
+extern fn bool BodyId.is_fixed_rotation(self) @cname("b3Body_IsFixedRotation");
 extern fn void BodyId.set_bullet(self, bool flag) @cname("b3Body_SetBullet");
 extern fn bool BodyId.is_bullet(self) @cname("b3Body_IsBullet");
 extern fn void body_allow_fast_rotation(BodyId body, bool flag) @cname("b3Body_AllowFastRotation");

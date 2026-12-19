@@ -12,23 +12,23 @@ limits an application designs around, and the sharp edges that cross domains.
 - Library hooks: version, allocator, log and assert handlers, timers, length units, the byte count.
 - Math types mapped onto the C3 standard library, with box3d's validity predicates and helpers.
 - Worlds: creation, stepping, tuning (including restitution iterations and propagation, and the
-  isotropic inertia tolerance), worker threads and task callbacks, profile and counters,
+  isotropic inertia tolerance), task callbacks and pull-based task batches, profile and counters,
   friction and restitution mixing callbacks, per-contact material overrides that see the user material id of each surface (but no triangle index), pre-solve and
   custom-filter callbacks, and a one-pass origin shift for large worlds.
 - Events: contact begin, end and hit; sensor begin and end; body moves; joint thresholds.
-- Bodies: type, pose, velocity, forces and impulses, mass data, damping, sleep, motion locks,
+- Bodies: type, pose, velocity, forces and impulses, mass data, damping, sleep, fixed rotation,
   bullets, safety factor and extents, contact and joint listing.
 - Shapes: sphere, capsule, convex hull, triangle mesh, height field and baked compound, with
-  materials, filters, sensor flags and geometry replacement.
+  materials, filters, sensor flags, buoyancy and geometry replacement.
 - Geometry builders: hulls from points, boxes, cylinders, cones, rocks and a fixed complex hull; grid, wave, torus, box and
   platform meshes; height fields from grids, samples and files, with aprons that join neighbours;
   compounds, and validating their serialized bytes.
-- Joints: eleven types (distance, filter, motor, mover, parallel, pogo, prismatic, revolute,
-  spherical, weld, wheel), with typed identifiers for the ten that have accessors of their own.
-- World queries: closest and callback ray casts, shape casts, box and shape overlaps, collecting
+- Joints: thirteen types (motion lock, tire, distance, filter, motor, mover, parallel, pogo, prismatic, revolute,
+  spherical, weld, wheel), with typed identifiers for the twelve that have accessors of their own.
+- World queries: closest and callback ray casts, shape casts, box and shape overlaps, static-only variants, collecting
   variants that fill a caller buffer, body-level casts and overlaps, contact data with manifolds.
-- Standalone geometry with no world: local ray and shape casts, overlap predicates, the nine
-  collide pairs, distance, time of impact, mesh and compound queries, 2D hull construction and
+- Standalone geometry with no world: local ray and shape casts, overlap predicates, eleven
+  collision pairs, distance, time of impact, mesh and compound queries, 2D hull construction and
   simplification.
 - The dynamic tree: proxies, queries, ray and box traversals, closest search, save and load.
 - The character mover: world and body collide, cast, body time of impact, the plane solver and
@@ -119,7 +119,7 @@ Constants exposed by `b3`:
 | `MAX_HULL_VERTICES` | 128 | Vertices `create_hull` keeps; larger requests are clamped |
 | `MAX_HULL_RING_STEPS` | 64 | Sides of `create_cylinder`, slices of `create_cone` |
 | `MAX_CHILD_SHAPES` | 1048576 | Children in one compound, all kinds together |
-| `MAX_MESH_CONTACT_TRIANGLES` | 512 | Mesh or height-field triangles one contact collides with; the rest are dropped |
+| `MAX_MANIFOLDS` | 8 | Manifolds per mesh contact |
 | `MAX_RESTITUTION_ITERATIONS` | 63 | Restitution passes per step; larger `restitution_iterations` values are clamped |
 | `draw::GRAPH_COLOR_COUNT` | 24 | Constraint graph colours |
 
@@ -146,10 +146,9 @@ The shipped box3d is a Release build: every internal assertion is compiled out, 
 handler set with `b3::set_assert_fn` is never called.
 
 The wrappers restore the checks whose absence would corrupt memory, hang, or return undefined data,
-and report them as faults. Values that are only physically wrong, such as a NaN position, a
-negative density or a zero quaternion, pass to box3d unchecked, as they would from C. So does an
-identifier passed to an ordinary accessor. [Architecture](architecture.md#release-build) lists the
-categories.
+and report them as faults. Box3D also checks many arguments in release builds. It logs invalid
+inputs and can ignore a setter or reject a constructor. Validate numeric inputs and use live
+identifiers. See [Architecture](architecture.md#release-build).
 
 ## Sharp edges
 

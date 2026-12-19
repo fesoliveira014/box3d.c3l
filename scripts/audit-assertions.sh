@@ -40,7 +40,7 @@ awk '
     ' vendor/box3d/src/*.c 2>/dev/null || true)
     # Only argument-validity assertions: those a caller trips by passing a bad value, which this
     # build accepts in silence. Internal state assertions are box3d's business, not the caller's.
-    if printf '%s\n' "$body" | grep -qE 'B3_ASSERT\([^)]*b3Is(Valid(Float|Vec3|Quat|AABB|Plane|Ray|Position|WorldTransform|Transform)|Normalized)'; then
+    if printf '%s\n' "$body" | grep -qE 'B3_ASSERT\([^)]*b3Is(Valid(Float|Vec3|Quat|AABB|Plane|Ray|Position|WorldTransform|Transform|Matrix3)|BoundedAABB|SaneAABB|Normalized)'; then
         echo "$sym: asserts its argument, docstring is silent"
     fi
 done

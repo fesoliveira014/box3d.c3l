@@ -182,18 +182,10 @@ fn void a_saturated_mover_reports_its_ceiling_as_its_constraint_force() @test {
     assert(lies_between(outcome.velocity.x, 0.98f * expected, 1.02f * expected));
 }
 
-fn void a_negative_ceiling_pushes_a_saturated_mover_away_from_its_target() @test {
+fn void a_mover_ignores_a_negative_force_ceiling() @test {
     MoverOutcome outcome = a_mover_after({10.0, 0.0, 0.0}, -1.0, IDENTITY, 60);
-
-    assert(outcome.ceiling == -1.0, "stored as handed");
-    float expected = -1.0f / outcome.mass;
-    assert(lies_between(outcome.velocity.x, 1.02f * expected, 0.98f * expected));
-}
-
-fn void a_negative_ceiling_drives_an_unsaturated_mover_as_its_magnitude_would() @test {
-    MoverOutcome outcome = a_mover_after({1.0, 0.0, 0.0}, -1000.0, IDENTITY, 30);
-
-    assert(lies_between(outcome.velocity.x, 0.99, 1.01));
+    assert(outcome.ceiling == 0);
+    assert(outcome.velocity.x == 0);
 }
 
 struct DroppedCeiling {
@@ -594,4 +586,71 @@ fn void unmarked_or_bodiless_mover_and_pogo_definitions_are_refused() @test {
     assert(refusals.zeroed_pogo == b3::INVALID_DEFINITION);
     assert(refusals.bodiless_mover == b3::INVALID_DEFINITION);
     assert(refusals.bodiless_pogo == b3::INVALID_DEFINITION);
+}
+
+fn void a_motion_lock_tracks_each_axis_independently() @test {
+    b3::WorldId world = a_world_with_gravity(-10);
+    defer b3::destroy_world(world);
+    b3::MotionLockJointDef def = b3::default_motion_lock_joint_def();
+    def.body_id_a = a_static_anchor(world);
+    def.body_id_b = a_dynamic_sphere_at_height(world, 0);
+    def.lock_linear_y = true;
+    b3::JointId joint = b3::create_motion_lock_joint(world, &def)!!;
+    b3::MotionLockJointId lock = joint.as_motion_lock()!!;
+    assert(joint.type() == b3::JointType.MOTION_LOCK);
+    assert(lock.is_linear_lock_enabled(1)!!);
+    assert(!lock.is_linear_lock_enabled(0)!!);
+    lock.enable_linear_lock(2, true)!!;
+    assert(lock.is_linear_lock_enabled(2)!!);
+    assert(!lock.is_angular_lock_enabled());
+    lock.enable_angular_lock(true);
+    assert(lock.is_angular_lock_enabled());
+
+    int[2] outside = { -1, 3 };
+    foreach (axis : outside) {
+        fault read_error, write_error;
+        if (catch err = lock.is_linear_lock_enabled(axis)) read_error = err;
+        if (catch err = lock.enable_linear_lock(axis, true)) write_error = err;
+        assert(read_error == b3::INDEX_OUT_OF_RANGE && write_error == b3::INDEX_OUT_OF_RANGE);
+    }
+    fault mismatch, unmarked;
+    if (catch err = joint.as_tire()) mismatch = err;
+    def.internal_value = 0;
+    if (catch err = b3::create_motion_lock_joint(world, &def)) unmarked = err;
+    assert(mismatch == b3::WRONG_JOINT_TYPE && unmarked == b3::INVALID_DEFINITION);
+}
+
+fn void a_tire_reports_contact_and_impulses_in_their_own_channels() @test {
+    b3::WorldId world = a_world_with_gravity(-10);
+    defer b3::destroy_world(world);
+    b3::TireJointDef def = b3::default_tire_joint_def();
+    def.body_id_a = a_static_anchor(world);
+    def.body_id_b = a_dynamic_sphere_at_height(world, 0.55);
+    def.local_frame_b.q = { .k = 0.70710678, .l = 0.70710678 };
+    def.suspension_impulse = 1;
+    def.stop_impulse = 2;
+    def.lateral_impulse = 3;
+    def.rolling_impulse = -4;
+    b3::JointId joint = b3::create_tire_joint(world, &def)!!;
+    b3::TireJointId tire = joint.as_tire()!!;
+    assert(joint.type() == b3::JointType.TIRE);
+    assert(tire.suspension_impulse() == 1 && tire.stop_impulse() == 2);
+    assert(tire.lateral_impulse() == 3 && tire.rolling_impulse() == -4);
+    assert(lies_between(tire.suspension_length(), 0.049, 0.051));
+    tire.set_contact({ 0, 0, 0 }, { 1, 0, 0 });
+    assert(tire.normal().x == 1);
+    tire.set_contact({ 0, 0, 0 }, { 0, 1, 0 });
+    tire.set_brake_force(17);
+    assert(tire.brake_force() == 17);
+    assert(!tire.is_saturated());
+    step_seconds(world, 1);
+    assert(tire.normal_force() > 0);
+    assert(math::abs(tire.normal_force() - 240 * (tire.suspension_impulse() + tire.stop_impulse())) < 0.001);
+    assert(math::abs(tire.lateral_force() - 240 * tire.lateral_impulse()) < 0.001);
+    assert(math::abs(tire.rolling_force() - 240 * tire.rolling_impulse()) < 0.001);
+    fault mismatch, unmarked;
+    if (catch err = joint.as_motion_lock()) mismatch = err;
+    def.internal_value = 0;
+    if (catch err = b3::create_tire_joint(world, &def)) unmarked = err;
+    assert(mismatch == b3::WRONG_JOINT_TYPE && unmarked == b3::INVALID_DEFINITION);
 }

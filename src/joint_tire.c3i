@@ -1,0 +1,51 @@
+module b3;
+
+typedef TireJointId = inline JointId;
+
+struct TireJointDef {
+    inline JointDef base;
+    Vec3 normal;
+    float radius;
+    float half_width;
+    float max_suspension_length;
+    float rest_length;
+    float suspension_hertz;
+    float suspension_damping_ratio;
+    float bump_damping_ratio;
+    float max_suspension_force;
+    float bump_stop_hertz;
+    float bump_stop_damping_ratio;
+    float lateral_friction;
+    float rolling_friction;
+    float rolling_resistance;
+    float brake_force;
+    float tire_force_height;
+    float suspension_impulse;
+    float stop_impulse;
+    float lateral_impulse;
+    float rolling_impulse;
+}
+
+extern fn TireJointDef default_tire_joint_def() @cname("b3DefaultTireJointDef");
+
+extern fn JointId create_tire_joint_raw(
+  WorldId world,
+  TireJointDef* def,
+) @cname("b3CreateTireJoint") @private;
+
+<*
+ The contact point is local to A. The unit normal is in world space.
+*>
+extern fn void TireJointId.set_contact(self, Vec3 local_point_a, Vec3 normal) @cname("b3TireJoint_SetContact");
+extern fn void TireJointId.set_brake_force(self, float force) @cname("b3TireJoint_SetBrakeForce");
+extern fn Vec3 TireJointId.normal(self) @cname("b3TireJoint_GetNormal");
+extern fn float TireJointId.brake_force(self) @cname("b3TireJoint_GetBrakeForce");
+extern fn float TireJointId.suspension_length(self) @cname("b3TireJoint_GetSuspensionLength");
+extern fn float TireJointId.normal_force(self) @cname("b3TireJoint_GetNormalForce");
+extern fn float TireJointId.lateral_force(self) @cname("b3TireJoint_GetLateralForce");
+extern fn float TireJointId.rolling_force(self) @cname("b3TireJoint_GetRollingForce");
+extern fn bool TireJointId.is_saturated(self) @cname("b3TireJoint_IsSaturated");
+extern fn float TireJointId.suspension_impulse(self) @cname("b3TireJoint_GetSuspensionImpulse");
+extern fn float TireJointId.stop_impulse(self) @cname("b3TireJoint_GetStopImpulse");
+extern fn float TireJointId.lateral_impulse(self) @cname("b3TireJoint_GetLateralImpulse");
+extern fn float TireJointId.rolling_impulse(self) @cname("b3TireJoint_GetRollingImpulse");

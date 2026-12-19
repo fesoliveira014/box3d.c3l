@@ -55,6 +55,8 @@ b3::RevoluteJointId hinge = b3::create_revolute_joint(world, &def)!;
 | motor | `MotorJointDef` | `default_motor_joint_def` | `create_motor_joint` | `MotorJointId` |
 | mover | `MoverJointDef` | `default_mover_joint_def` | `create_mover_joint` | `MoverJointId` |
 | parallel | `ParallelJointDef` | `default_parallel_joint_def` | `create_parallel_joint` | `ParallelJointId` |
+| motion lock | `MotionLockJointDef` | `default_motion_lock_joint_def` | `create_motion_lock_joint` | `MotionLockJointId` |
+| tire | `TireJointDef` | `default_tire_joint_def` | `create_tire_joint` | `TireJointId` |
 | pogo | `PogoJointDef` | `default_pogo_joint_def` | `create_pogo_joint` | `PogoJointId` |
 | prismatic | `PrismaticJointDef` | `default_prismatic_joint_def` | `create_prismatic_joint` | `PrismaticJointId` |
 | revolute | `RevoluteJointDef` | `default_revolute_joint_def` | `create_revolute_joint` | `RevoluteJointId` |
@@ -67,7 +69,7 @@ Every constructor runs the same guard and returns the same faults:
 | Fault | Cause |
 |---|---|
 | `INVALID_DEFINITION` | `def` is null; the world no longer exists; the definition did not come from a default function; a body id is null, stale, or belongs to another world. |
-| `INVALID_HANDLE` | The world is locked: the call came from inside `world_step` or a callback it runs. |
+| `INVALID_HANDLE` | The world is locked or Box3D rejected a joint parameter. |
 
 The body check is not optional hardening: box3d writes through the body ids it is given, and its
 own validation is compiled out of the release build. A disabled body is valid and can be jointed.
@@ -97,7 +99,7 @@ foreach (joint : arm.joints(storage[..])) {
 }
 ```
 
-`as_distance`, `as_motor`, `as_mover`, `as_parallel`, `as_pogo`, `as_prismatic`, `as_revolute`,
+`as_motion_lock`, `as_tire`, `as_distance`, `as_motor`, `as_mover`, `as_parallel`, `as_pogo`, `as_prismatic`, `as_revolute`,
 `as_spherical`, `as_weld` and `as_wheel` each return:
 
 | Fault | Cause |
@@ -135,7 +137,7 @@ b3::joint_wake_bodies(joint);
 ```
 
 `JointType` values: `PARALLEL`, `DISTANCE`, `FILTER`, `MOTOR`, `PRISMATIC`, `REVOLUTE`,
-`SPHERICAL`, `WELD`, `WHEEL`, `MOVER`, `POGO`.
+`SPHERICAL`, `WELD`, `WHEEL`, `MOVER`, `POGO`, `MOTION_LOCK`, `TIRE`.
 
 `is_awake()` is true while at least one of the joint's bodies is awake. It is false while both
 sleep, while either body is disabled, and for a joint that links no dynamic body.
@@ -182,19 +184,32 @@ Only awake joints are checked.
 - On a prismatic joint, `linear_separation()` uses body A's axis, which differs from the axis
   `translation()` uses once `local_frame_a` is rotated.
 
-Some types report wrong values through `constraint_force()` and `constraint_torque()`. Prefer the
-per-type accessor where one exists:
+Use `constraint_force()` and `constraint_torque()` for the combined reaction. Read
+`motor_torque()` or `motor_force()` to isolate the motor. Opposing impulses can cancel in
+the combined reading even when the motor is at its limit.
 
-| Type | Shared reading | Use instead |
-|---|---|---|
-| revolute | `constraint_torque()` counts the hinge-axis impulse twice. It also writes solver state as a side effect. | `motor_torque()` |
-| prismatic | `constraint_force()` components are cyclically permuted, and an opposed limit and motor add instead of cancel. `constraint_torque()` is rotated twice; only its magnitude is right. | `motor_force()` |
-| distance | `constraint_force()` sums each impulse once and is sound. | `motor_force()` for the motor share |
-| motor | Both readings are sound. | none needed |
-| mover | `constraint_force()` is the planar drive force and is sound. `constraint_torque()` is 0. | none needed |
-| pogo | `constraint_force()` is the spring force along `normal` and is sound. `constraint_torque()` is 0, even when offset anchors let the spring turn the bodies. | `impulse()` for the per-sub-step impulse |
-| spherical | `constraint_torque()` is wrong while a cone or twist limit is acting. | `motor_torque()` for the motor share |
-| wheel | `constraint_force()` is permuted and mixes in a stored length. `constraint_torque()` lays the spin impulse on frame A's z axis instead of the wheel's spin axis. | `spin_torque()`, `steering_torque()`, with the caveats below |
+## Motion lock joint
+
+Start with `default_motion_lock_joint_def()`. Set `body_id_a` and `body_id_b` and select
+`lock_linear_x`, `lock_linear_y` and `lock_linear_z` along frame A. Set `lock_angular_x_y`
+to allow only rotation about frame A's z axis. Pass the definition to `create_motion_lock_joint`.
+
+On the returned handle, `enable_linear_lock(axis, flag)!` and `is_linear_lock_enabled(axis)!`
+take 0, 1 or 2 for x, y or z. Other indices return `INDEX_OUT_OF_RANGE`. Use
+`enable_angular_lock(flag)` and `is_angular_lock_enabled()` for rotation.
+
+## Tire joint
+
+Use `default_tire_joint_def()` with the ground as A and the chassis as B. Frame A locates
+the contact. Frame B locates the suspension mount, with x along the suspension and z along
+the axle. Set the world-space unit `normal`, `radius`, `half_width` (at most the radius),
+`rest_length` and `max_suspension_length` before calling `create_tire_joint`.
+
+Update the ground with `set_contact(local_point_a, normal)` and control braking with
+`set_brake_force(force)`. Read `normal()`, `brake_force()`, `suspension_length()`,
+`normal_force()`, `lateral_force()`, `rolling_force()` and `is_saturated()`. When replacing a
+tire joint, copy `suspension_impulse()`, `stop_impulse()`, `lateral_impulse()` and
+`rolling_impulse()` into the matching fields to warm start the replacement.
 
 ## Filter joint
 
@@ -234,8 +249,9 @@ hinge.set_motor_speed(-1.0f);
 hinge.set_limits(-0.5f, 0.5f);
 ```
 
-Defaults: every field the definition adds is zero or false, so a default revolute joint is a bare
-hinge. An enabled motor with `max_motor_torque` 0 turns nothing.
+A default revolute joint is a bare hinge. The spring torque cap defaults to `float::max`.
+Use `set_max_spring_torque(t)` and `max_spring_torque()` to change or read it in newton-metres.
+An enabled motor with `max_motor_torque` 0 turns nothing.
 
 | Feature | Read | Write |
 |---|---|---|
@@ -248,8 +264,8 @@ hinge. An enabled motor with `max_motor_torque` 0 turns nothing.
   running for a long time reports a wrapped angle. It is not measured from `target_angle()`.
 - Limits are swapped into order and clamped to [-0.99 pi, 0.99 pi], by the definition and by
   `set_limits`. Read them back to see what was stored.
-- `target_angle` is clamped to [-pi, pi] on the definition path; `set_target_angle` stores its
-  argument unclamped.
+- `target_angle` is clamped to [-pi, pi] on the definition path; `set_target_angle` ignores
+  values outside that range.
 - Toggling `enable_limit`, `enable_motor` or `enable_spring` discards that feature's accumulated
   impulse.
 
@@ -287,9 +303,7 @@ Defaults: every added field is zero or false.
 | motor | `is_motor_enabled()`, `motor_speed()`, `max_motor_force()`, `motor_force()` | `enable_motor(b)`, `set_motor_speed(s)`, `set_max_motor_force(f)` |
 
 - `translation()` is zero where the two frame origins coincide in world space.
-- `set_limits` swaps a reversed pair into order and does not clamp. The definition stores
-  `lower_translation` and `upper_translation` exactly as written, reversed or not.
-- Toggling any enable flag discards that feature's accumulated impulse.
+- `set_limits` orders its inputs. A definition requires `lower_translation <= upper_translation`.
 
 ## Distance joint
 
@@ -334,7 +348,7 @@ units, other added fields zero or false.
 - `set_length` and `set_length_range` clamp to [0.005, 1.0e5] length units and zero the
   accumulated impulses. Construction only raises `length` and `min_length` to 0.005 length units
   and applies no ceiling.
-- `set_spring_force_range` neither orders nor clamps its pair.
+- `set_spring_force_range` ignores reversed bounds. The definition needs a positive rest length.
 
 ## Wheel joint
 
@@ -379,10 +393,8 @@ off. `max_steering_torque` and `max_spin_torque` default to 0.
   wheel's measured rate.
 - With steering off, box3d pins the steering angle at zero. The steering limit acts only while
   steering is enabled; the suspension limit acts whether or not the suspension spring is enabled.
-- No wheel setter or definition field is ordered, clamped or validated. A reversed limit pair
-  stays reversed.
-- `spin_torque()` is a torque only while steering is enabled. With steering off it reports a
-  correction term that scales with the torque ceiling and the sub-step count.
+- Suspension and steering limit setters ignore reversed limits.
+- `spin_torque()` reports the spin motor torque about the axle.
 - `steering_torque()` excludes the steering limit. Its sign does not give the direction of travel
   once the spring saturates; take the direction from `steering_angle()`.
 
@@ -416,11 +428,10 @@ Defaults: every added field is zero or false except `target_rotation`, which is 
 
 - `cone_angle()` and `twist_angle()` measure the frames' relative orientation, not position. A
   pendulum swinging on the joint reads 0 on both.
-- The definition clamps `cone_angle` into [0, pi/2]; `set_cone_limit` stores its argument as given.
+- The definition clamps `cone_angle` into [0, pi/2]; `set_cone_limit` ignores angles outside that range.
 - The twist pair is ordered and clamped to [-0.99 pi, 0.99 pi] on both paths.
-- `target_rotation` is not normalised. Pass a unit quaternion.
-- `motor_velocity` is in world axes, not frame axes. A negative `max_motor_torque` reverses the
-  motor rather than disabling it.
+- Supply a unit `target_rotation`. An invalid target leaves the previous rotation in place.
+- `motor_velocity` is relative to frame A. Supply a nonnegative `max_motor_torque`.
 
 ## Weld joint
 
@@ -502,7 +513,7 @@ Defaults: every added field is zero, so a default motor joint applies nothing.
 
 - The type has no enable flags. A ceiling of 0 turns its channel off.
 - The target velocities are in world axes, not frame axes.
-- Dropping a ceiling to 0 after the channel has worked does not remove the impulse it holds.
+- Dropping `max_spring_force` to 0 releases the linear spring.
 - There is no per-type force or torque getter. `constraint_force()` and `constraint_torque()` are
   sound on this type.
 
@@ -539,8 +550,7 @@ Defaults: both added fields are zero, so a default mover joint drives nothing.
 - The force acts at body B's centre of mass and never turns either body.
 - `MoverJointDef.max_force` and `max_velocity_force()` are the same ceiling. A ceiling of 0 drives
   nothing; dropping it to 0 mid-run leaves the body coasting at its current velocity.
-- A negative ceiling is stored. It acts as its magnitude until the drive saturates, then pushes
-  away from the target.
+- The mover ignores negative values passed to `set_max_velocity_force`.
 - A saturated drive reports its ceiling through `constraint_force()`.
 
 ## Pogo joint
@@ -601,12 +611,10 @@ nothing: hertz 0 stops the spring and both force ceilings are 0.
   corrupts that joint's state.
 - Check a stored `JointId` with `joint.is_valid()` before use. A joint in `world.joint_events()` may
   already be destroyed.
-- Many setters assert their argument in box3d's debug build, and those assertions are compiled out
-  of the release build this package links. Negative stiffness, non-finite values and reversed
-  ranges are stored unless the type's section says it corrects them.
+- Supply finite inputs, ordered limits and unit rotations. Box3D checks many of these in
+  release builds and logs rejected inputs.
 - Destroying a joint does not restore collision between two resting bodies. Use
   `set_collide_connected(true)`.
-- `constraint_force()` and `constraint_torque()` are type-dependent and wrong on several types. Use
-  the per-type reading listed in [Reporting accessors](#reporting-accessors).
+- See [Reporting accessors](#reporting-accessors) for the difference between motor and joint reactions.
 - Docstrings in `src/joint*.c3i` give the exact contract of each setter, including which ones
   discard accumulated impulses.

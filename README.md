@@ -23,7 +23,8 @@ fn void? simulate() {
 
 - Worlds, bodies, and every shape kind: sphere, capsule, convex hull, mesh, height field, and baked
   compound.
-- All eleven joint types, including mover and pogo.
+- All thirteen joint types, including motion locks and tires.
+- Pull-based stepping, static-only queries, buoyancy and pre-impact velocities.
 - Ray casts, shape casts, overlap queries, and contact data.
 - Body, contact, sensor, and joint event arrays; pre-solve, custom-filter, friction, and
   restitution callbacks, and per-contact material overrides.

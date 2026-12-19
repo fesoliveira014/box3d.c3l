@@ -64,14 +64,14 @@ at once since the process started; it is not a limit.
 
 | `worker_count` | `enqueue_task` and `finish_task` | Step runs on |
 |---|---|---|
-| above 0 | both set | your task system |
-| above 1 | not both set | box3d's built-in scheduler, with its own threads |
-| 0 or 1 | not both set | the calling thread |
+| above 0 | `enqueue_task` set | your task system |
+| above 1 | `enqueue_task` unset | box3d's built-in scheduler, with its own threads |
+| 0 or 1 | `enqueue_task` unset | the calling thread |
 
 The count is clamped to `MAX_WORKERS` (32).
 
 ```c3
-fn void* enqueue_inline(b3::TaskFn task, void* task_context, void* user_context, ZString task_name) {
+fn void* enqueue_inline(b3::TaskFn task, void* task_context, void* user_context, b3::TaskType task_type) {
     task(task_context);
     return null;                       // ran serially: box3d skips finish_task for it
 }
@@ -92,16 +92,25 @@ defer b3::destroy_world(world);
 ```
 
 `EnqueueTaskFn` receives a box3d `TaskFn`, the context to call it with, your `user_task_context`,
-and a task name for diagnostics. It returns a handle to your job, or null if it ran the task
-before returning. box3d passes each non-null handle to `FinishTaskFn`, which must block until
-that job has completed. `world_step` waits inside `finish_task` while holding its own stack, so
-call it from a thread that can block, or from a fiber the callback can park. A job system that
-cannot park a job's stack must not call `world_step` from inside a job: a job blocking on its own
-sub-jobs can deadlock.
+and a `TaskType`. Use `b3::task_type_name(task_type)` for diagnostics. Run the task once.
+Return null for inline completion. Otherwise return a job handle. If provided, `finish_task`
+must wait for that job. Without it Box3D waits on its own semaphores. Run `world_step` on a
+thread that can block without starving the workers.
+
+## Pull-based stepping
+
+Call `b3::world_begin_step(world, dt, sub_steps)` to receive a `TaskBatch`. While `count` is
+positive, run each task in `batch.pending()` exactly once as `task.fcn(task.context)`. Wait for
+all ordinary tasks and for earlier deferred tasks listed by `batch.joins()`. Join entries refer
+to work already launched. A serial scheduler can complete even deferred tasks immediately.
+
+Call `b3::world_continue_step(world)` to replace the batch. Both slices expire on continuation.
+The world stays locked until the empty batch. Finish the step before reading events or mutating
+the world. `Counters.task_count` counts tasks and `enqueue_count` counts calls to the enqueue hook.
 
 `world.set_worker_count(n)` changes how many partitions box3d splits work into, clamped to
-`1..MAX_WORKERS`. It does not change which task system runs them: a world created single-threaded
-stays on the calling thread. `world.worker_count()` reads it.
+`1..MAX_WORKERS`. Increasing the count on a single-threaded world can start the built-in
+scheduler. `world.worker_count()` reads the active count.
 
 ## Settings
 
@@ -125,7 +134,7 @@ world.set_friction_callback(&min_friction);
 | `is_continuous_enabled()` | `enable_continuous(flag)` | continuous collision of dynamic against static bodies |
 | `is_warm_starting_enabled()` | `enable_warm_starting(flag)` | solver warm starting; disabling it is for testing |
 | | `enable_speculative(flag)` | speculative contacts; for testing |
-| `restitution_iterations()` | `set_restitution_iterations(n)` | restitution passes per step, clamped to 0 to `MAX_RESTITUTION_ITERATIONS` |
+| `restitution_iterations()` | `set_restitution_iterations(n)` | negative counts are ignored, larger counts capped at `MAX_RESTITUTION_ITERATIONS` |
 | `is_restitution_propagation_enabled()` | `enable_restitution_propagation(flag)` | restitution passes also run over contacts whose restitution is zero |
 | `isotropic_inertia_tolerance()` | `set_isotropic_inertia_tolerance(v)` | gyroscopic torque tolerance, clamped to 0 to 1 |
 | | `enable_sse2_fallback(flag)` | holds the contact solver to four SIMD lanes where [AVX2](library_and_math.md#startup) allows eight; for testing |
@@ -306,7 +315,9 @@ Every shape event flag is off in `default_shape_def`. Set them on the
 
 - `ContactHitEvent` carries `point` (the midpoint between the surfaces at the start of the step,
   which may be a speculative point before contact), `normal` (from shape A to shape B),
-  `approach_speed`, and both shapes' `user_material_id`.
+  `approach_speed` and both material IDs. `linear_velocity_a`, `angular_velocity_a`,
+  `linear_velocity_b` and `angular_velocity_b` are the bodies' velocities before the solver
+  resolved the impact. Linear velocity is measured at the centre of mass. Static bodies give zero.
 - `BodyMoveEvent` carries the end-of-step `transform`, the body's `user_data`, and
   `fell_asleep`. Bodies the caller moved are not reported, and a sleeping body reports nothing
   until it wakes. Reading `transform` here avoids a `body.transform()` call per body when syncing

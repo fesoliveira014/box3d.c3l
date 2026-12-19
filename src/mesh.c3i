@@ -10,12 +10,34 @@ module b3;
 *>
 typedef MeshData = void;
 
-<*
- The most mesh or height field triangles one shape's contact collides with in a step. Mirrors
- B3_MAX_MESH_CONTACT_TRIANGLES in constants.h, which the C API does not expose as a function. The
- triangles past it are dropped, and box3d logs a warning the first time that happens.
-*>
-const int MAX_MESH_CONTACT_TRIANGLES = 512;
+const ichar BOUNDARY_EDGE_ANGLE = -128;
+
+bitstruct MeshVertexFlags : char {
+    bool flat : 0;
+    bool concave : 1;
+}
+
+struct MeshHeader @private {
+    ulong version;
+    ulong hash;
+    int byte_count;
+    Aabb bounds;
+    float surface_area;
+    int tree_height;
+    int degenerate_count;
+    int node_offset;
+    int node_count;
+    int vertex_offset;
+    int vertex_count;
+    int triangle_offset;
+    int triangle_count;
+    int material_offset;
+    int material_count;
+    int flags_offset;
+    int edge_angle_offset;
+    int vertex_flag_offset;
+    int vertex_ring_offset;
+}
 
 <*
  The geometry create_mesh() builds a mesh from. box3d copies everything it reads, so none of

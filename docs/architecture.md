@@ -292,14 +292,15 @@ A step can use several threads internally. `WorldDef.worker_count` selects how:
 
 | `worker_count` | Task callbacks | Behaviour |
 |---|---|---|
-| 1 or more | `enqueue_task` and `finish_task` both set | box3d runs its tasks on the caller's task system |
-| above 1 | either one null | box3d starts its own scheduler threads |
-| 1 | either one null | The step runs on the calling thread |
+| 1 or more | `enqueue_task` set | box3d runs its tasks on the caller's task system |
+| above 1 | `enqueue_task` null | box3d starts its own scheduler threads |
+| 1 | `enqueue_task` null | The step runs on the calling thread |
 | 0 | any | The step runs on the calling thread |
 
 The count is clamped to `MAX_WORKERS` (32). With a caller's task system, `enqueue_task` runs the
-task exactly once on a worker thread, or runs it inline and returns null. `finish_task` blocks until
-the task completes. `world_step` holds its stack across those waits, so do not call it from a job
+task exactly once on a worker thread, or runs it inline and returns null. An optional `finish_task` waits
+for a submitted job. Without it, Box3D waits on its own semaphores. You can also
+[pull batches](api/worlds.md#pull-based-stepping) from the step. `world_step` holds its stack across those waits, so do not call it from a job
 that blocks on sub-jobs without yielding its thread: that can deadlock.
 
 Callbacks fall into two groups:
@@ -344,12 +345,12 @@ The wrappers restore the checks whose absence corrupts memory, hangs, or returns
   counts in the standalone casts, a cast `max_fraction` above 1, non-finite explosion parameters, non-unit directions.
 - **Undefined results.** A miss from a cast or ray becomes `NO_HIT`.
 
-What stays unchecked is anything that only produces a wrong simulation: a NaN or infinite position,
-a non-unit quaternion, a negative density, mass or torque limit, an out-of-range tuning value. Those
-behave as they do in a Release build of box3d from C. Three more things stay the caller's: an
-identifier passed to an ordinary accessor (see [Identifiers](#identifiers)), the lifetime of
-borrowed geometry, the `ShapeProxy` handed to a world or body cast or overlap, and the few remaining crashes each call's docstring names, such as a mesh shape
-on a dynamic body inside an explosion's query box.
+The native `B3_CHECK_INPUT` checks still run in Release. A failed check logs a diagnostic and
+leaves a setter unchanged or returns the function's fallback value. A rejected native constructor
+can return a null ID, which becomes `INVALID_HANDLE`. Check finite values, unit quaternions,
+nonnegative force limits and ordered ranges before submitting them.
+
+The caller remains responsible for live identifiers, borrowed geometry and valid point buffers.
 
 ## Units
 
